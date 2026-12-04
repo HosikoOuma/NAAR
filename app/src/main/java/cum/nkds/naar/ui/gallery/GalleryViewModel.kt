@@ -20,7 +20,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 class GalleryViewModel(application: Application) : AndroidViewModel(application) {
-    private val repository = MediaStoreRepository(application.contentResolver)
+    private val repository = MediaStoreRepository(application)
     private var mediaAccess = MediaAccess()
     private var refreshJob: Job? = null
     private val refreshHandler = Handler(Looper.getMainLooper())

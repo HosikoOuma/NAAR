@@ -1,6 +1,8 @@
 package cum.nkds.naar.data
 
 import android.net.Uri
+import cum.nkds.naar.data.tags.IndexedMedia
+import cum.nkds.naar.data.tags.MediaLocation
 
 enum class MediaType { Image, Video }
 
@@ -16,10 +18,22 @@ data class GalleryMedia(
     val type: MediaType,
     val mimeType: String,
     val durationMs: Long = 0L,
+    val volumeName: String? = null,
+    val relativePath: String? = null,
+    val sizeBytes: Long? = null,
+    val storeVersion: String? = null,
+    val generationAdded: Long? = null,
 ) {
     // Image and video collections can contain the same numeric ID.
     val key: String get() = uri.toString()
     val isVideo: Boolean get() = type == MediaType.Video
+
+    fun indexed(): IndexedMedia = IndexedMedia(
+        key = key,
+        location = volumeName?.let { volume -> relativePath?.let { MediaLocation(volume, it, displayName) } },
+        type = type.name, storeId = id, storeVersion = storeVersion,
+        generationAdded = generationAdded, sizeBytes = sizeBytes, mimeType = mimeType,
+    )
 }
 
 data class MediaAlbum(

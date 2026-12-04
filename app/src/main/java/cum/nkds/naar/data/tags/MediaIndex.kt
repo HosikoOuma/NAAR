@@ -1,0 +1,94 @@
+package cum.nkds.naar.data.tags
+
+data class MediaLocation(val volume: String, val folder: String, val name: String) {
+    companion object {
+        fun fromLegacyPath(path: String): MediaLocation? {
+            val prefix = "/storage/emulated/0/"
+            if (!path.startsWith(prefix)) return null
+            val relative = path.removePrefix(prefix)
+            if (relative.isEmpty() || relative.endsWith('/') || relative.split('/').any { it == ".." || it == "." || it.isEmpty() }) return null
+            val separator = relative.lastIndexOf('/')
+            return MediaLocation(
+                "external_primary",
+                if (separator < 0) "" else relative.substring(0, separator + 1),
+                relative.substring(separator + 1),
+            )
+        }
+    }
+}
+
+data class StoreIdentity(
+    val volume: String,
+    val type: String,
+    val id: Long,
+    val version: String,
+    val generationAdded: Long,
+)
+
+data class IndexedMedia(
+    val key: String,
+    val location: MediaLocation?,
+    val type: String,
+    val storeId: Long,
+    val storeVersion: String?,
+    val generationAdded: Long?,
+    val sizeBytes: Long?,
+    val mimeType: String?,
+) {
+    val identity: StoreIdentity? get() = location?.volume?.let { volume ->
+        storeVersion?.let { version ->
+            generationAdded?.takeIf { it > 0 }?.let { StoreIdentity(volume, type, storeId, version, it) }
+        }
+    }
+}
+
+fun MediaReference.location(): MediaLocation? = volumeName?.let { volume ->
+    relativePath?.let { MediaLocation(volume, it, displayName) }
+}
+
+fun MediaReference.identity(): StoreIdentity? {
+    return StoreIdentity(
+        boundVolume ?: return null,
+        boundMediaType ?: return null,
+        boundStoreId ?: return null,
+        boundStoreVersion ?: return null,
+        boundGenerationAdded?.takeIf { it > 0 } ?: return null,
+    )
+}
+
+fun MediaReference.boundTo(media: IndexedMedia): MediaReference = copy(
+    volumeName = media.location?.volume ?: volumeName,
+    relativePath = media.location?.folder ?: relativePath,
+    displayName = media.location?.name ?: displayName,
+    sizeBytes = media.sizeBytes ?: sizeBytes,
+    mimeType = media.mimeType ?: mimeType,
+    boundVolume = media.location?.volume,
+    boundMediaType = media.type,
+    boundStoreId = media.storeId,
+    boundStoreVersion = media.storeVersion,
+    boundGenerationAdded = media.generationAdded,
+)
+
+// Built once per catalogue, never once per reference or thumbnail.
+class MediaIndex(val media: List<IndexedMedia>) {
+    private val locations = media.filter { it.location != null }.groupBy { it.location!! }
+    private val identities = media.filter { it.identity != null }.groupBy { it.identity!! }
+    private val names = media.filter { it.location != null }.groupingBy { it.location!!.name }.eachCount()
+
+    fun exact(location: MediaLocation?): IndexedMedia? = locations[location]?.singleOrNull()
+    fun nameCandidateCount(name: String): Int = names[name] ?: 0
+
+    fun match(reference: MediaReference): IndexedMedia? {
+        val identity = reference.identity()
+        if (identity != null) {
+            // A row ID is trustworthy only within the same MediaStore database version,
+            // with its original generation. This supports renames/moves within that row.
+            val sameRow = identities[identity]?.singleOrNull() ?: return null
+            return sameRow.takeIf { reference.sizeBytes == null || it.sizeBytes == reference.sizeBytes }
+        }
+        return exact(reference.location())?.takeIf {
+            (reference.sizeBytes == null || reference.sizeBytes == it.sizeBytes) &&
+                (reference.mimeType == null || reference.mimeType == it.mimeType)
+        }
+    }
+}
