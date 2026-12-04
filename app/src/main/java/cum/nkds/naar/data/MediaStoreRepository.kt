@@ -4,6 +4,7 @@ import android.content.ContentResolver
 import android.content.ContentUris
 import android.content.Context
 import android.net.Uri
+import android.os.Bundle
 import android.provider.MediaStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -12,6 +13,8 @@ import kotlinx.coroutines.ensureActive
 
 fun interface MediaCatalogue {
     suspend fun getMedia(access: MediaAccess): List<GalleryMedia>
+
+    suspend fun getTrashedMedia(access: MediaAccess): List<GalleryMedia> = emptyList()
 }
 
 class MediaStoreRepository(
@@ -34,7 +37,29 @@ class MediaStoreRepository(
         media
     }
 
-    private suspend fun queryMedia(collection: Uri, type: MediaType, version: String, destination: MutableList<GalleryMedia>) {
+    override suspend fun getTrashedMedia(access: MediaAccess): List<GalleryMedia> = withContext(Dispatchers.IO) {
+        val media = ArrayList<GalleryMedia>()
+        for (volume in MediaStore.getExternalVolumeNames(context)) {
+            currentCoroutineContext().ensureActive()
+            val version = MediaStore.getVersion(context, volume)
+            if (access.images) {
+                queryMedia(MediaStore.Images.Media.getContentUri(volume), MediaType.Image, version, media, trashed = true)
+            }
+            if (access.videos) {
+                queryMedia(MediaStore.Video.Media.getContentUri(volume), MediaType.Video, version, media, trashed = true)
+            }
+        }
+        media.sortWith(compareByDescending<GalleryMedia> { it.dateTaken }.thenByDescending { it.id })
+        media
+    }
+
+    private suspend fun queryMedia(
+        collection: Uri,
+        type: MediaType,
+        version: String,
+        destination: MutableList<GalleryMedia>,
+        trashed: Boolean = false,
+    ) {
         val projection = mutableListOf(
             MediaStore.Images.Media._ID,
             MediaStore.Images.Media.DISPLAY_NAME,
@@ -53,13 +78,20 @@ class MediaStoreRepository(
             if (type == MediaType.Video) add(MediaStore.Video.Media.DURATION)
         }.toTypedArray()
 
-        contentResolver.query(
-            collection,
-            projection,
-            null,
-            null,
-            null,
-        )?.use { cursor ->
+        val queryArguments = if (trashed) {
+            Bundle().apply {
+                putInt(MediaStore.QUERY_ARG_MATCH_TRASHED, MediaStore.MATCH_ONLY)
+                putString(
+                    ContentResolver.QUERY_ARG_SQL_SELECTION,
+                    "${MediaStore.MediaColumns.IS_TRASHED} = ?",
+                )
+                putStringArray(ContentResolver.QUERY_ARG_SQL_SELECTION_ARGS, arrayOf("1"))
+            }
+        } else {
+            null
+        }
+
+        contentResolver.query(collection, projection, queryArguments, null)?.use { cursor ->
             val idColumn = cursor.getColumnIndexOrThrow(MediaStore.Images.Media._ID)
             val nameColumn = cursor.getColumnIndex(MediaStore.Images.Media.DISPLAY_NAME)
             val addedColumn = cursor.getColumnIndex(MediaStore.Images.Media.DATE_ADDED)
@@ -102,6 +134,7 @@ class MediaStoreRepository(
                         sizeBytes = cursor.longOrNull(sizeColumn),
                         generationAdded = cursor.longOrNull(generationColumn),
                         storeVersion = version,
+                        isTrashed = trashed,
                     ),
                 )
             }

@@ -62,3 +62,45 @@ fun FolderGlyph(color: Color, modifier: Modifier = Modifier) {
         drawPath(folder, color)
     }
 }
+
+@androidx.compose.runtime.Composable
+fun TrashGlyph(color: Color, modifier: Modifier = Modifier) {
+    Canvas(modifier = modifier) {
+        val strokeWidth = size.minDimension * 0.075f
+        drawRoundRect(
+            color = color,
+            topLeft = Offset(size.width * 0.23f, size.height * 0.29f),
+            size = Size(size.width * 0.54f, size.height * 0.57f),
+            cornerRadius = CornerRadius(size.minDimension * 0.08f),
+            style = Stroke(width = strokeWidth),
+        )
+        drawLine(
+            color = color,
+            start = Offset(size.width * 0.16f, size.height * 0.23f),
+            end = Offset(size.width * 0.84f, size.height * 0.23f),
+            strokeWidth = strokeWidth,
+            cap = StrokeCap.Round,
+        )
+        drawRoundRect(
+            color = color,
+            topLeft = Offset(size.width * 0.39f, size.height * 0.12f),
+            size = Size(size.width * 0.22f, size.height * 0.11f),
+            cornerRadius = CornerRadius(strokeWidth),
+            style = Stroke(width = strokeWidth),
+        )
+        drawLine(
+            color = color,
+            start = Offset(size.width * 0.43f, size.height * 0.43f),
+            end = Offset(size.width * 0.43f, size.height * 0.72f),
+            strokeWidth = strokeWidth,
+            cap = StrokeCap.Round,
+        )
+        drawLine(
+            color = color,
+            start = Offset(size.width * 0.57f, size.height * 0.43f),
+            end = Offset(size.width * 0.57f, size.height * 0.72f),
+            strokeWidth = strokeWidth,
+            cap = StrokeCap.Round,
+        )
+    }
+}

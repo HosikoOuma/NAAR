@@ -9,9 +9,11 @@ import cum.nkds.naar.data.MediaStoreRepository
 import cum.nkds.naar.data.readMediaAccess
 import cum.nkds.naar.data.tags.BackupAnalysis
 import cum.nkds.naar.data.tags.BackupCodec
+import cum.nkds.naar.data.tags.BackupExporter
 import cum.nkds.naar.data.tags.BackupImporter
 import cum.nkds.naar.data.tags.ImportReport
 import cum.nkds.naar.data.tags.MediaIndex
+import cum.nkds.naar.data.tags.MediaStoreInstanceId
 import cum.nkds.naar.data.tags.TagBackup
 import cum.nkds.naar.data.tags.analyzeBackup
 import kotlinx.coroutines.CancellationException
@@ -44,6 +46,13 @@ class BackupViewModel(application: Application) : AndroidViewModel(application) 
     private var operation: Job? = null
     private val _state = MutableStateFlow(BackupUiState())
     val state = _state.asStateFlow()
+
+    fun export(uri: Uri) = runOperation("Creating database backup…") {
+        val snapshot = BackupExporter(app, app.tagRepository).export(uri)
+        _state.update {
+            it.copy(message = "Database backup saved: ${snapshot.tags.size} tags, ${snapshot.media.size} media references, ${snapshot.assignments.size} assignments.")
+        }
+    }
 
     fun analyze(uri: Uri) = runOperation("Reading and checking backup…") {
         prepared = null
@@ -84,8 +93,11 @@ class BackupViewModel(application: Application) : AndroidViewModel(application) 
         val access = readMediaAccess(app)
         _state.update { it.copy(phase = "Reading available media…", limitedAccess = !access.hasAccess || access.isLimited) }
         val media = if (access.hasAccess) MediaStoreRepository(app).getMedia(access) else emptyList()
+        val storeFingerprint = withContext(Dispatchers.IO) { MediaStoreInstanceId.get(app) }
         _state.update { it.copy(accessibleMedia = media.size) }
-        return withContext(Dispatchers.Default) { MediaIndex(media.map { it.indexed() }) }
+        return withContext(Dispatchers.Default) {
+            MediaIndex(media.map { it.indexed(storeFingerprint) }, storeFingerprint)
+        }
     }
 
     fun cancel() { operation?.cancel() }

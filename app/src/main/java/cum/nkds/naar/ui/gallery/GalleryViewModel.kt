@@ -14,6 +14,7 @@ import cum.nkds.naar.data.MediaAccess
 import cum.nkds.naar.data.MediaCatalogue
 import cum.nkds.naar.data.MediaStoreRepository
 import cum.nkds.naar.data.tags.MediaIndex
+import cum.nkds.naar.data.tags.MediaStoreInstanceId
 import cum.nkds.naar.data.tags.TagProjection
 import cum.nkds.naar.data.tags.TagRepository
 import kotlinx.coroutines.CancellationException
@@ -60,11 +61,12 @@ class GalleryViewModel internal constructor(
     }.flowOn(Dispatchers.Default)
 
     val uiState = combine(_uiState, tagProjection, selectedTag, tagError) { state, tags, filter, error ->
+        val activeFilter = filter?.takeIf { id -> tags.tags.any { it.id == id } }
         state.copy(
             tags = tags.tags,
             mediaTags = tags.assignmentsByMedia,
-            selectedTagId = filter,
-            visibleMedia = if (filter == null) state.media else state.media.filter { filter in tags.assignmentsByMedia[it.key].orEmpty() },
+            selectedTagId = activeFilter,
+            visibleMedia = if (activeFilter == null) state.media else state.media.filter { activeFilter in tags.assignmentsByMedia[it.key].orEmpty() },
             tagError = error,
         )
     }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), GalleryUiState())
@@ -72,6 +74,10 @@ class GalleryViewModel internal constructor(
     fun selectTag(id: String?) { selectedTag.value = id }
     fun clearTagError() { tagError.value = null }
     fun createTag(name: String) = editTags { tagRepository.createTag(name) }
+    fun deleteTag(id: String) = editTags {
+        tagRepository.deleteTag(id)
+        if (selectedTag.value == id) selectedTag.value = null
+    }
     fun setTag(media: GalleryMedia, tagId: String, assigned: Boolean) = editTags {
         tagRepository.setTag(media.indexed(), mediaIndex.value, tagId, assigned)
     }
@@ -117,6 +123,9 @@ class GalleryViewModel internal constructor(
             _uiState.update { state ->
                 state.copy(
                     media = emptyList(),
+                    trashedMedia = emptyList(),
+                    isLoadingTrash = true,
+                    hasTrashError = false,
                     albums = emptyList(),
                     isLoading = true,
                     isLoadingAlbums = true,
@@ -137,12 +146,22 @@ class GalleryViewModel internal constructor(
         refreshJob?.cancel()
         refreshJob = viewModelScope.launch {
             _uiState.update {
-                it.copy(isLoading = it.media.isEmpty(), hasError = false)
+                it.copy(isLoading = it.media.isEmpty(), isLoadingTrash = it.trashedMedia.isEmpty(), hasError = false)
             }
             try {
                 val media = repository.getMedia(mediaAccess)
+                val trashedMedia = try {
+                    repository.getTrashedMedia(mediaAccess) to false
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    emptyList<GalleryMedia>() to true
+                }
+                val storeFingerprint = withContext(Dispatchers.IO) {
+                    MediaStoreInstanceId.get(getApplication<Application>())
+                }
                 val (albums, index) = withContext(Dispatchers.Default) {
-                    buildMediaAlbums(media) to MediaIndex(media.map { it.indexed() })
+                    buildMediaAlbums(media) to MediaIndex(media.map { it.indexed(storeFingerprint) }, storeFingerprint)
                 }
                 mediaIndex.value = index
                 _uiState.update {
@@ -150,6 +169,9 @@ class GalleryViewModel internal constructor(
                         isLoading = false,
                         hasError = false,
                         media = media,
+                        trashedMedia = trashedMedia.first,
+                        isLoadingTrash = false,
+                        hasTrashError = trashedMedia.second,
                         albums = albums,
                         isLoadingAlbums = false,
                     )
@@ -168,7 +190,7 @@ class GalleryViewModel internal constructor(
                 mediaIndex.value = MediaIndex(emptyList())
             } catch (_: Exception) {
                 _uiState.update {
-                    it.copy(isLoading = false, isLoadingAlbums = false, hasError = true)
+                    it.copy(isLoading = false, isLoadingTrash = false, isLoadingAlbums = false, hasError = true)
                 }
             }
         }

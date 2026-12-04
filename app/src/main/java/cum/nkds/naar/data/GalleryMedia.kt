@@ -23,16 +23,18 @@ data class GalleryMedia(
     val sizeBytes: Long? = null,
     val storeVersion: String? = null,
     val generationAdded: Long? = null,
+    val isTrashed: Boolean = false,
 ) {
     // Image and video collections can contain the same numeric ID.
     val key: String get() = uri.toString()
     val isVideo: Boolean get() = type == MediaType.Video
 
-    fun indexed(): IndexedMedia = IndexedMedia(
+    fun indexed(storeFingerprint: String? = null): IndexedMedia = IndexedMedia(
         key = key,
         location = volumeName?.let { volume -> relativePath?.let { MediaLocation(volume, it, displayName) } },
         type = type.name, storeId = id, storeVersion = storeVersion,
         generationAdded = generationAdded, sizeBytes = sizeBytes, mimeType = mimeType,
+        storeFingerprint = storeFingerprint,
     )
 }
 

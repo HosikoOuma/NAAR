@@ -12,6 +12,8 @@ The gallery shows on-device photos and videos together, including video thumbnai
 
 The swipeable viewer shows the media name at the top and supports pinch and double-tap zoom, panning, and sharing. Tap a photo or video once to hide the viewer controls and system bars; tap again to bring them back. Videos play with Media3, a wavy seek indicator, and grouped play/pause, repeat, and mute controls. Playback pauses when the app leaves the foreground or the viewer changes pages.
 
+Use **Tags** to create or delete tags, assign them in the viewer, and filter the gallery. Deleting a tag removes its assignments after confirmation. **Trash** shows deleted media in the gallery grid; open an item to restore it or permanently delete it. Android asks for confirmation before changing media. **Database backups** saves all tags, media references and assignments to a versioned JSON document through the system file picker. The same screen analyzes and imports these backups or older tag JSON files, merging them with current data. Photo and video files are not included. See [tags and backups](docs/tags-and-backups.md) for details.
+
 Open this folder in Android Studio to build and run the app.
 
 ## Layout and system bars

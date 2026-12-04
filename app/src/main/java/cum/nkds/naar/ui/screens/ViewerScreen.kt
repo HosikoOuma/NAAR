@@ -19,6 +19,7 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LoadingIndicator
@@ -30,11 +31,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -72,6 +75,10 @@ fun ViewerScreen(
     mediaTags: Map<String, Set<String>> = emptyMap(),
     onCreateTag: (String) -> Unit = {},
     onSetTag: (GalleryMedia, String, Boolean) -> Unit = { _, _, _ -> },
+    onDeleteTag: (String) -> Unit = {},
+    onMoveToTrash: (GalleryMedia) -> Unit = {},
+    onRestoreFromTrash: (GalleryMedia) -> Unit = {},
+    onDeleteTrashedMedia: (GalleryMedia) -> Unit = {},
 ) {
     val initialPage = mediaIndex.coerceIn(0, (media.size - 1).coerceAtLeast(0))
     val pagerState = rememberPagerState(
@@ -82,9 +89,12 @@ fun ViewerScreen(
     val currentMedia = media.getOrNull(currentIndex)
     val zoomState = remember(currentMedia?.key) { MediaZoomState() }
     val playbackStateHolder = rememberSaveableStateHolder()
-    var initialPageApplied by rememberSaveable(mediaIndex) { mutableStateOf(false) }
+    var selectedMediaKey by rememberSaveable(mediaIndex) { mutableStateOf<String?>(null) }
+    var selectedMediaIndex by rememberSaveable(mediaIndex) { mutableIntStateOf(mediaIndex) }
     var controlsVisible by rememberSaveable { mutableStateOf(true) }
     var showTags by remember { mutableStateOf(false) }
+    var showTrashConfirmation by remember { mutableStateOf(false) }
+    var showPermanentDeleteConfirmation by remember { mutableStateOf(false) }
     val context = LocalContext.current
     val toggleControls = { controlsVisible = !controlsVisible }
 
@@ -94,13 +104,64 @@ fun ViewerScreen(
             tags = tags, assigned = mediaTags[currentMedia.key].orEmpty(),
             onCreate = onCreateTag, onDismiss = { showTags = false },
             onSetTag = { id, assigned -> onSetTag(currentMedia, id, assigned) },
+            onDelete = onDeleteTag,
+        )
+    }
+    if (showTrashConfirmation && currentMedia != null) {
+        AlertDialog(
+            onDismissRequest = { showTrashConfirmation = false },
+            title = { Text(stringResource(R.string.move_to_trash)) },
+            text = { Text(stringResource(R.string.move_to_trash_confirmation, currentMedia.displayName)) },
+            confirmButton = {
+                androidx.compose.material3.TextButton(onClick = {
+                    showTrashConfirmation = false
+                    onMoveToTrash(currentMedia)
+                }) { Text(stringResource(R.string.confirm_move_to_trash)) }
+            },
+            dismissButton = {
+                androidx.compose.material3.TextButton(onClick = { showTrashConfirmation = false }) {
+                    Text(stringResource(R.string.cancel))
+                }
+            },
+        )
+    }
+    if (showPermanentDeleteConfirmation && currentMedia?.isTrashed == true) {
+        AlertDialog(
+            onDismissRequest = { showPermanentDeleteConfirmation = false },
+            title = { Text(stringResource(R.string.delete_permanently_title)) },
+            text = {
+                Text(stringResource(R.string.delete_permanently_confirmation, currentMedia.displayName))
+            },
+            confirmButton = {
+                androidx.compose.material3.TextButton(onClick = {
+                    showPermanentDeleteConfirmation = false
+                    onDeleteTrashedMedia(currentMedia)
+                }) { Text(stringResource(R.string.delete_permanently)) }
+            },
+            dismissButton = {
+                androidx.compose.material3.TextButton(onClick = { showPermanentDeleteConfirmation = false }) {
+                    Text(stringResource(R.string.cancel))
+                }
+            },
         )
     }
 
-    LaunchedEffect(mediaIndex, media.isEmpty()) {
-        if (media.isNotEmpty() && !initialPageApplied) {
-            pagerState.scrollToPage(mediaIndex.coerceIn(0, media.lastIndex))
-            initialPageApplied = true
+    LaunchedEffect(media, mediaIndex, isLoading, isCurrentDestination) {
+        if (!isCurrentDestination) return@LaunchedEffect
+        if (media.isEmpty()) {
+            if (!isLoading && selectedMediaKey != null) onBack()
+            return@LaunchedEffect
+        }
+
+        val selectedIndex = media.indexOfFirst { it.key == selectedMediaKey }
+        // When the selected item disappears, its old index points to the next item.
+        // At the end of the list, clamp to the previous remaining item instead.
+        val targetPage = if (selectedIndex >= 0) selectedIndex else selectedMediaIndex.coerceIn(media.indices)
+        pagerState.scrollToPage(targetPage)
+
+        snapshotFlow { pagerState.currentPage }.collect { page ->
+            selectedMediaKey = media.getOrNull(page)?.key
+            selectedMediaIndex = page
         }
     }
 
@@ -174,8 +235,20 @@ fun ViewerScreen(
                 },
                 actions = {
                     if (currentMedia != null) {
-                        androidx.compose.material3.TextButton(onClick = { showTags = true }) {
-                            Text(stringResource(R.string.tags), color = Color.White)
+                        if (currentMedia.isTrashed) {
+                            androidx.compose.material3.TextButton(onClick = { onRestoreFromTrash(currentMedia) }) {
+                                Text(stringResource(R.string.restore), color = Color.White)
+                            }
+                            androidx.compose.material3.TextButton(onClick = { showPermanentDeleteConfirmation = true }) {
+                                Text(stringResource(R.string.delete_short), color = Color.White)
+                            }
+                        } else {
+                            androidx.compose.material3.TextButton(onClick = { showTags = true }) {
+                                Text(stringResource(R.string.tags), color = Color.White)
+                            }
+                            androidx.compose.material3.TextButton(onClick = { showTrashConfirmation = true }) {
+                                Text(stringResource(R.string.delete_short), color = Color.White)
+                            }
                         }
                         IconButton(onClick = { shareMedia(context, currentMedia) }) {
                             Icon(

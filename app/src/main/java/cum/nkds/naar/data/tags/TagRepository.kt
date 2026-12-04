@@ -33,23 +33,31 @@ class TagRepository(val database: TagDatabase) {
         }
     }
 
+    suspend fun deleteTag(tagId: String) = withContext(Dispatchers.IO) {
+        database.withTransaction {
+            dao.removeTagAssignments(tagId)
+            dao.deleteTag(tagId)
+        }
+    }
+
     suspend fun setTag(media: IndexedMedia, index: MediaIndex, tagId: String, assigned: Boolean) = withContext(Dispatchers.IO) {
         database.withTransaction {
-            require(media.location != null) { "This media has no reliable storage location yet. Refresh the gallery and try again." }
             require(dao.tags().any { it.id == tagId }) { "This tag no longer exists." }
-            val location = requireNotNull(media.location)
+            val currentMedia = index.mediaForKey(media.key) ?: media
+            require(currentMedia.location != null) { "This media has no reliable storage location yet. Refresh the gallery and try again." }
+            val location = requireNotNull(currentMedia.location)
             val candidates = LinkedHashMap<String, MediaReference>()
             dao.referencesAt(location.volume, location.folder, location.name).forEach { candidates[it.id] = it }
-            media.identity?.let { identity ->
+            currentMedia.identity?.let { identity ->
                 dao.referencesByIdentity(
                     identity.volume, identity.type, identity.id, identity.version, identity.generationAdded,
                 ).forEach { candidates[it.id] = it }
             }
-            val references = candidates.values.filter { index.match(it)?.key == media.key }
+            val references = candidates.values.filter { index.match(it)?.key == currentMedia.key }
             if (assigned) {
                 val reference = references.firstOrNull() ?: MediaReference(
-                    displayName = media.location?.name ?: "Untitled media",
-                ).boundTo(media).also { dao.insertMedia(listOf(it)) }
+                    displayName = location.name,
+                ).boundTo(currentMedia).also { dao.insertMedia(listOf(it)) }
                 dao.insertAssignments(listOf(MediaTag(reference.id, tagId)))
             } else {
                 // Several historical paths may now resolve to one file. Remove from all.

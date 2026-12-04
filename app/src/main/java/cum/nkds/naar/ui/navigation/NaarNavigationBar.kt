@@ -15,6 +15,7 @@ import androidx.compose.ui.unit.dp
 import cum.nkds.naar.R
 import cum.nkds.naar.ui.components.FolderGlyph
 import cum.nkds.naar.ui.components.GalleryGlyph
+import cum.nkds.naar.ui.components.TrashGlyph
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -58,6 +59,21 @@ fun NaarNavigationBar(
                 )
             },
             label = { Text(stringResource(R.string.tab_albums)) },
+        )
+        ShortNavigationBarItem(
+            selected = selectedTab == "trash",
+            onClick = { onSelectTab("trash") },
+            icon = {
+                TrashGlyph(
+                    color = if (selectedTab == "trash") {
+                        MaterialTheme.colorScheme.onSecondaryContainer
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
+                    modifier = Modifier.size(24.dp),
+                )
+            },
+            label = { Text(stringResource(R.string.tab_trash)) },
         )
     }
 }

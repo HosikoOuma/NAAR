@@ -25,6 +25,7 @@ import cum.nkds.naar.ui.screens.AlbumsScreen
 import cum.nkds.naar.ui.screens.GalleryScreen
 import cum.nkds.naar.ui.screens.ViewerScreen
 import cum.nkds.naar.ui.screens.TagBackupsScreen
+import cum.nkds.naar.ui.screens.TrashScreen
 import cum.nkds.naar.ui.theme.NaarTheme
 import cum.nkds.naar.data.GalleryMedia
 import cum.nkds.naar.ui.components.TagDialog
@@ -33,6 +34,7 @@ import java.util.Base64
 private object NaarRoute {
     const val Photos = "photos"
     const val Albums = "albums"
+    const val Trash = "trash"
     const val Album = "album/{albumKey}"
     const val Viewer = "viewer/{mediaIndex}?albumKey={albumKey}"
     const val Backups = "tag-backups"
@@ -45,23 +47,31 @@ fun NaarNavigation(
     onCreateTag: (String) -> Unit = {},
     onSetTag: (GalleryMedia, String, Boolean) -> Unit = { _, _, _ -> },
     onSelectTag: (String?) -> Unit = {},
+    onDeleteTag: (String) -> Unit = {},
+    onTrashMedia: (GalleryMedia) -> Unit = {},
+    onRestoreMedia: (GalleryMedia) -> Unit = {},
+    onDeleteTrashedMedia: (GalleryMedia) -> Unit = {},
 ) {
     val navController = rememberNavController()
     var showTags by remember { mutableStateOf(false) }
     // Keep the viewer stable when removing the active filter's tag from its photo.
     var viewerMedia by remember { mutableStateOf<List<GalleryMedia>?>(null) }
     var availableViewerMedia by remember { mutableStateOf<List<GalleryMedia>?>(null) }
-    LaunchedEffect(viewerMedia, uiState.media) {
+    LaunchedEffect(viewerMedia, uiState.media, uiState.trashedMedia) {
         availableViewerMedia = withContext(Dispatchers.Default) {
-            val available = uiState.media.mapTo(HashSet()) { it.key }
-            viewerMedia?.filter { it.key in available }
+            val available = (uiState.media + uiState.trashedMedia).associateBy { it.key }
+            // A move to or from the trash removes the item from this viewer's collection.
+            viewerMedia?.mapNotNull { item ->
+                available[item.key]?.takeIf { it.isTrashed == item.isTrashed }
+            }
         }
     }
-    if (showTags) TagDialog(uiState.tags, onCreateTag, { showTags = false })
+    if (showTags) TagDialog(uiState.tags, onCreateTag, { showTags = false }, onDelete = onDeleteTag)
     val currentEntry = navController.currentBackStackEntryAsState().value
     val currentRoute = currentEntry?.destination?.route
     val selectedTab = when {
         currentRoute == NaarRoute.Albums || currentRoute == NaarRoute.Album -> NaarRoute.Albums
+        currentRoute == NaarRoute.Trash -> NaarRoute.Trash
         else -> NaarRoute.Photos
     }
     val onSelectTab: (String) -> Unit = { route ->
@@ -145,6 +155,20 @@ fun NaarNavigation(
             }
         }
 
+        composable(NaarRoute.Trash) {
+            BrowseScaffold(selectedTab = NaarRoute.Trash, onSelectTab = onSelectTab) {
+                TrashScreen(
+                    uiState = uiState,
+                    onRequestPermission = onRequestPermission,
+                    onMediaClick = { index ->
+                        viewerMedia = uiState.trashedMedia
+                        availableViewerMedia = null
+                        navController.navigate("viewer/$index")
+                    },
+                )
+            }
+        }
+
         composable(NaarRoute.Backups) {
             BrowseScaffold(selectedTab = NaarRoute.Photos, onSelectTab = onSelectTab) {
                 TagBackupsScreen(onBack = { navController.navigateUp() })
@@ -203,6 +227,10 @@ fun NaarNavigation(
                     mediaTags = uiState.mediaTags,
                     onCreateTag = onCreateTag,
                     onSetTag = onSetTag,
+                    onDeleteTag = onDeleteTag,
+                    onMoveToTrash = onTrashMedia,
+                    onRestoreFromTrash = onRestoreMedia,
+                    onDeleteTrashedMedia = onDeleteTrashedMedia,
                 )
             }
         }

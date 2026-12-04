@@ -3,6 +3,9 @@ package cum.nkds.naar.ui.screens
 import android.graphics.Bitmap
 import android.net.Uri
 import android.view.ViewConfiguration
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.activity.ComponentActivity
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.ui.geometry.Offset
@@ -15,6 +18,7 @@ import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
@@ -24,6 +28,7 @@ import cum.nkds.naar.ui.gallery.GalleryUiState
 import cum.nkds.naar.ui.navigation.NaarNavigation
 import cum.nkds.naar.ui.theme.NaarTheme
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -31,15 +36,16 @@ import org.junit.Test
 class ViewerInteractionTest {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
 
-    private fun fixture(video: Boolean = false): GalleryMedia {
-        val file = compose.activity.cacheDir.resolve(if (video) "viewer-test.mp4" else "viewer-test.png")
+    private fun fixture(video: Boolean = false, id: Long = 1L): GalleryMedia {
+        val extension = if (video) "mp4" else "png"
+        val file = compose.activity.cacheDir.resolve("viewer-test-$id.$extension")
         if (!video) {
             val bitmap = Bitmap.createBitmap(32, 48, Bitmap.Config.ARGB_8888)
             file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
             bitmap.recycle()
         }
         return GalleryMedia(
-            id = 1L,
+            id = id,
             uri = Uri.fromFile(file),
             displayName = file.name,
             dateTaken = 1_700_000_000_000L,
@@ -197,5 +203,184 @@ class ViewerInteractionTest {
         compose.onNodeWithText(media.displayName).assertIsDisplayed()
         compose.onNodeWithContentDescription("Video position").assertIsDisplayed()
         awaitSystemBars(visible = true)
+    }
+
+    @Test
+    fun movingMediaToTrashRequiresConfirmation() {
+        val media = fixture()
+        var trashed: GalleryMedia? = null
+        compose.setContent {
+            NaarTheme(darkTheme = true) {
+                ViewerScreen(
+                    media = listOf(media),
+                    isLoading = false,
+                    mediaIndex = 0,
+                    onBack = {},
+                    onMoveToTrash = { trashed = it },
+                )
+            }
+        }
+
+        compose.onNodeWithText("Delete").performTouchInput { click(center) }
+        compose.onNodeWithText(
+            "Move “${media.displayName}” to the trash? You can restore it later from the Trash tab.",
+        ).assertIsDisplayed()
+        compose.onNodeWithText("Cancel").performClick()
+        compose.runOnIdle { assertNull(trashed) }
+
+        compose.onNodeWithText("Delete").performTouchInput { click(center) }
+        compose.onNodeWithText("Move").performClick()
+        compose.runOnIdle { assertEquals(media, trashed) }
+    }
+
+    @Test
+    fun trashedMediaOffersRestoreAndConfirmedPermanentDeletion() {
+        val media = fixture().copy(isTrashed = true)
+        var restored: GalleryMedia? = null
+        var permanentlyDeleted: GalleryMedia? = null
+        compose.setContent {
+            NaarTheme(darkTheme = true) {
+                ViewerScreen(
+                    media = listOf(media),
+                    isLoading = false,
+                    mediaIndex = 0,
+                    onBack = {},
+                    onRestoreFromTrash = { restored = it },
+                    onDeleteTrashedMedia = { permanentlyDeleted = it },
+                )
+            }
+        }
+
+        compose.onNodeWithText("Restore").assertIsDisplayed().performClick()
+        compose.runOnIdle { assertEquals(media, restored) }
+
+        compose.onNodeWithText("Delete").performClick()
+        compose.onNodeWithText(
+            "“${media.displayName}” will be permanently deleted and cannot be restored.",
+        ).assertIsDisplayed()
+        compose.onNodeWithText("Cancel").performClick()
+        compose.runOnIdle { assertNull(permanentlyDeleted) }
+
+        compose.onNodeWithText("Delete").performClick()
+        compose.onNodeWithText("Delete permanently").performClick()
+        compose.runOnIdle { assertEquals(media, permanentlyDeleted) }
+    }
+
+    @Test
+    fun deletingViewedMediaAdvancesToTheNextItem() {
+        val first = fixture(id = 1L).copy(isTrashed = true)
+        val next = fixture(id = 2L).copy(isTrashed = true)
+        var media by mutableStateOf(listOf(first, next))
+        compose.setContent {
+            NaarTheme(darkTheme = true) {
+                ViewerScreen(
+                    media = media,
+                    isLoading = false,
+                    mediaIndex = 0,
+                    onBack = {},
+                    onDeleteTrashedMedia = { deleted -> media = media.filterNot { it.key == deleted.key } },
+                )
+            }
+        }
+
+        compose.onNodeWithText(first.displayName).assertIsDisplayed()
+        compose.onNodeWithText("Delete").performClick()
+        compose.onNodeWithText("Delete permanently").performClick()
+        compose.onNodeWithText(next.displayName).assertIsDisplayed()
+    }
+
+    @Test
+    fun deletingTheLastViewedItemMovesBackToThePreviousItem() {
+        val previous = fixture(id = 1L).copy(isTrashed = true)
+        val last = fixture(id = 2L).copy(isTrashed = true)
+        var media by mutableStateOf(listOf(previous, last))
+        compose.setContent {
+            NaarTheme(darkTheme = true) {
+                ViewerScreen(
+                    media = media,
+                    isLoading = false,
+                    mediaIndex = 1,
+                    onBack = {},
+                    onDeleteTrashedMedia = { deleted -> media = media.filterNot { it.key == deleted.key } },
+                )
+            }
+        }
+
+        compose.onNodeWithText(last.displayName).assertIsDisplayed()
+        compose.onNodeWithText("Delete").performClick()
+        compose.onNodeWithText("Delete permanently").performClick()
+        compose.onNodeWithText(previous.displayName).assertIsDisplayed()
+    }
+
+    private fun assertMovingToTrashAdvances(openedIndex: Int, expectedIndex: Int) {
+        val items = (1L..3L).map { fixture(id = it) }
+        val selected = items[openedIndex]
+        var state by mutableStateOf(GalleryUiState(hasPermission = true, media = items))
+        var requestedMedia: GalleryMedia? = null
+        compose.setContent {
+            NaarTheme {
+                NaarNavigation(
+                    uiState = state,
+                    onRequestPermission = {},
+                    onTrashMedia = { requestedMedia = it },
+                )
+            }
+        }
+
+        compose.onNode(hasContentDescription(selected.displayName) and hasClickAction()).performClick()
+        compose.onNodeWithText(selected.displayName).assertIsDisplayed()
+        compose.onNodeWithText("Delete").performClick()
+        compose.onNodeWithText("Move").performClick()
+        compose.runOnIdle { assertEquals(selected, requestedMedia) }
+        // A request alone must not change pages: Android can still cancel it.
+        compose.onNodeWithText(selected.displayName).assertIsDisplayed()
+
+        // Apply the catalogue refresh that follows successful system confirmation.
+        compose.runOnIdle {
+            state = GalleryUiState(
+                hasPermission = true,
+                media = items.filterNot { it.key == selected.key },
+                trashedMedia = listOf(selected.copy(isTrashed = true)),
+            )
+        }
+
+        compose.onNodeWithText(items[expectedIndex].displayName).assertIsDisplayed()
+        compose.onNodeWithText("Restore").assertDoesNotExist()
+    }
+
+    @Test
+    fun movingAMiddleItemToTrashOpensTheNextItemInTheGallery() {
+        assertMovingToTrashAdvances(openedIndex = 1, expectedIndex = 2)
+    }
+
+    @Test
+    fun movingTheLastItemToTrashOpensThePreviousItemInTheGallery() {
+        assertMovingToTrashAdvances(openedIndex = 2, expectedIndex = 1)
+    }
+
+    @Test
+    fun movingTheOnlyItemToTrashReturnsToTheGallery() {
+        val item = fixture()
+        var state by mutableStateOf(GalleryUiState(hasPermission = true, media = listOf(item)))
+        compose.setContent {
+            NaarTheme {
+                NaarNavigation(
+                    uiState = state,
+                    onRequestPermission = {},
+                    onTrashMedia = { selected ->
+                        state = GalleryUiState(
+                            hasPermission = true,
+                            trashedMedia = listOf(selected.copy(isTrashed = true)),
+                        )
+                    },
+                )
+            }
+        }
+
+        compose.onNode(hasContentDescription(item.displayName) and hasClickAction()).performClick()
+        compose.onNodeWithText("Delete").performClick()
+        compose.onNodeWithText("Move").performClick()
+        compose.onNodeWithText("No photos or videos yet").assertIsDisplayed()
+        compose.onNodeWithText("Gallery").assertIsDisplayed()
     }
 }

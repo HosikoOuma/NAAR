@@ -30,4 +30,23 @@ class MediaIndexTest {
         assertEquals("", MediaLocation.fromLegacyPath("/storage/emulated/0/root.jpg")?.folder)
         assertNull(MediaLocation.fromLegacyPath("/storage/emulated/0/A/../file.jpg"))
     }
+
+    @Test fun exportedRowIdentityIsScopedToTheInstallationAndFallsBackToFullLocation() {
+        val source = item("A/").copy(storeFingerprint = "install-one")
+        val reference = MediaReference(
+            originalPath = "/storage/emulated/0/A/same.jpg", displayName = "same.jpg",
+        ).boundTo(source)
+
+        val sameInstallAfterMove = MediaIndex(listOf(item("Moved/")), "install-one")
+        assertEquals("uri:1", sameInstallAfterMove.match(reference)?.key)
+
+        val otherInstallAtSameLocation = MediaIndex(listOf(item("A/")), "install-two")
+        assertEquals("uri:1", otherInstallAtSameLocation.match(reference)?.key)
+
+        val otherInstallAfterMove = MediaIndex(listOf(item("Moved/")), "install-two")
+        assertNull(otherInstallAfterMove.match(reference))
+
+        val changedSameInstall = MediaIndex(listOf(item("A/", generation = 5)), "install-one")
+        assertNull(changedSameInstall.match(reference))
+    }
 }

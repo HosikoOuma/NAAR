@@ -41,6 +41,12 @@ interface TagDao {
 
     @Query("DELETE FROM media_tags WHERE mediaId = :mediaId AND tagId = :tagId")
     suspend fun removeAssignment(mediaId: String, tagId: String)
+
+    @Query("DELETE FROM media_tags WHERE tagId = :tagId")
+    suspend fun removeTagAssignments(tagId: String)
+
+    @Query("DELETE FROM tags WHERE id = :tagId")
+    suspend fun deleteTag(tagId: String)
 }
 
 @Database(entities = [Tag::class, MediaReference::class, MediaTag::class], version = 1, exportSchema = true)

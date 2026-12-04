@@ -17,10 +17,14 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import cum.nkds.naar.ui.tags.BackupViewModel
+import cum.nkds.naar.R
+import java.time.LocalDateTime
+import java.time.format.DateTimeFormatter
 
 @Composable
 fun TagBackupsScreen(onBack: () -> Unit) {
@@ -29,14 +33,25 @@ fun TagBackupsScreen(onBack: () -> Unit) {
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         uri?.let(model::analyze)
     }
+    val savePicker = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        uri?.let(model::export)
+    }
     Column(
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         TextButton(onClick = onBack) { Text("Back") }
-        Text("Tag backups", style = MaterialTheme.typography.headlineSmall)
-        Text("Choose a JSON backup to analyze it before importing. Imported tags are merged with your saved tags.")
-        Button(onClick = { picker.launch(arrayOf("*/*")) }, enabled = !state.busy) { Text("Choose backup") }
+        Text(stringResource(R.string.tag_backups), style = MaterialTheme.typography.headlineSmall)
+        Text("Save all tags, media references and assignments, including unavailable media and unused tags. Photo and video files are not included.")
+        Button(
+            onClick = {
+                val timestamp = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd_HH-mm-ss"))
+                savePicker.launch("naar-database-$timestamp.json")
+            },
+            enabled = !state.busy,
+        ) { Text("Create database backup") }
+        Text("Import a NAAR database backup or an older JSON tag backup. Review the analysis before importing; saved data will be merged.")
+        Button(onClick = { picker.launch(arrayOf("*/*")) }, enabled = !state.busy) { Text("Choose backup to import") }
         if (state.busy) {
             CircularProgressIndicator()
             Text(state.phase)

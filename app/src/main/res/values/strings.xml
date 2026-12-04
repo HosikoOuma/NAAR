@@ -2,6 +2,7 @@
     <string name="app_name">NAAR</string>
     <string name="tab_photos">Gallery</string>
     <string name="tab_albums">Albums</string>
+    <string name="tab_trash">Trash</string>
     <string name="loading_photos">Loading your photos and videos</string>
     <string name="gallery_load_error">Could not load media. Try reopening the gallery.</string>
     <string name="permission_title">Your photos and videos, all together</string>
@@ -33,14 +34,32 @@
     <string name="tags">Tags</string>
     <string name="tag_name">Tag name</string>
     <string name="create_tag">Create tag</string>
+    <string name="delete_tag">Delete tag</string>
+    <string name="delete_named_tag">Delete tag %1$s</string>
+    <string name="delete_tag_confirmation">Delete “%1$s” and remove it from all photos and videos?</string>
+    <string name="cancel">Cancel</string>
     <string name="done">Done</string>
     <string name="all_media">All media</string>
     <string name="no_tagged_media">No available media with this tag</string>
     <string name="choose_another_tag">Choose another tag or check media access.</string>
-    <string name="tag_backups">Tag backups</string>
+    <string name="tag_backups">Database backups</string>
 
     <plurals name="media_count">
         <item quantity="one">%1$d item</item>
         <item quantity="other">%1$d items</item>
     </plurals>
+
+    <string name="trash_description">Open a photo or video to restore it or permanently delete it.</string>
+    <string name="empty_trash_title">Trash is empty</string>
+    <string name="empty_trash_message">Photos and videos you move to the trash will appear here.</string>
+    <string name="trash_load_error">Could not load the trash. Try reopening this screen.</string>
+    <string name="trash_request_error">Could not update the trash. Please try again.</string>
+    <string name="restore">Restore</string>
+    <string name="move_to_trash">Move to trash</string>
+    <string name="confirm_move_to_trash">Move</string>
+    <string name="move_to_trash_confirmation">Move “%1$s” to the trash? You can restore it later from the Trash tab.</string>
+    <string name="delete_short">Delete</string>
+    <string name="delete_permanently_title">Delete permanently?</string>
+    <string name="delete_permanently">Delete permanently</string>
+    <string name="delete_permanently_confirmation">“%1$s” will be permanently deleted and cannot be restored.</string>
 </resources>
