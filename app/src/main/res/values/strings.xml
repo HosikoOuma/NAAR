@@ -1,0 +1,38 @@
+<resources>
+    <string name="app_name">NAAR</string>
+    <string name="tab_photos">Gallery</string>
+    <string name="tab_albums">Albums</string>
+    <string name="loading_photos">Loading your photos and videos</string>
+    <string name="gallery_load_error">Could not load media. Try reopening the gallery.</string>
+    <string name="permission_title">Your photos and videos, all together</string>
+    <string name="permission_message">Allow NAAR to access photos and videos on your device to build your gallery.</string>
+    <string name="allow_photo_access">Allow photo and video access</string>
+    <string name="limited_media_access">Showing photos and videos you have allowed access to.</string>
+    <string name="manage_media_access">Manage access</string>
+    <string name="empty_gallery_title">No photos or videos yet</string>
+    <string name="empty_gallery_message">Photos and videos saved on this device will appear here.</string>
+    <string name="empty_albums_title">No albums yet</string>
+    <string name="empty_albums_message">Folders containing photos and videos will appear here as albums.</string>
+    <string name="album_unavailable">Album unavailable</string>
+    <string name="photo_viewer">Media</string>
+    <string name="photo_position">%1$d of %2$d</string>
+    <string name="viewer_media_details">%1$s · %2$s</string>
+    <string name="scroll_gallery">Scroll gallery</string>
+    <string name="back">Back</string>
+    <string name="share_photo">Share media</string>
+    <string name="photo_unavailable">This media is no longer available.</string>
+    <string name="video">Video</string>
+    <string name="play_video">Play</string>
+    <string name="pause_video">Pause</string>
+    <string name="repeat_video">Repeat</string>
+    <string name="mute_video">Mute</string>
+    <string name="unmute_video">Unmute</string>
+    <string name="video_progress">Video position</string>
+    <string name="video_playback_error">Could not play this video.</string>
+    <string name="retry">Retry</string>
+
+    <plurals name="media_count">
+        <item quantity="one">%1$d item</item>
+        <item quantity="other">%1$d items</item>
+    </plurals>
+</resources>

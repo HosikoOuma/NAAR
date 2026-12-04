@@ -1,0 +1,124 @@
+package cum.nkds.naar.ui.screens
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import cum.nkds.naar.R
+import cum.nkds.naar.data.MediaAlbum
+import cum.nkds.naar.ui.components.FolderGlyph
+import cum.nkds.naar.ui.components.GridScrollbar
+import cum.nkds.naar.ui.components.MediaThumbnail
+import cum.nkds.naar.ui.gallery.GalleryUiState
+
+@Composable
+fun AlbumsScreen(
+    uiState: GalleryUiState,
+    onRequestPermission: () -> Unit,
+    onAlbumClick: (MediaAlbum) -> Unit,
+) {
+    when {
+        !uiState.hasPermission -> MediaPermissionContent(onRequestPermission)
+        uiState.isLoading && uiState.media.isEmpty() -> GalleryLoadingContent()
+        uiState.hasError -> GalleryMessage(stringResource(R.string.gallery_load_error))
+        uiState.albums.isEmpty() -> EmptyGalleryContent(
+            title = stringResource(R.string.empty_albums_title),
+            message = stringResource(R.string.empty_albums_message),
+        )
+
+        else -> {
+            val gridState = rememberLazyGridState()
+            Box(modifier = Modifier.fillMaxSize()) {
+                LazyVerticalGrid(
+                    columns = GridCells.Adaptive(minSize = 156.dp),
+                    state = gridState,
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(20.dp),
+                ) {
+                    items(uiState.albums, key = MediaAlbum::id) { album ->
+                        AlbumCard(album = album, onClick = { onAlbumClick(album) })
+                    }
+                }
+                GridScrollbar(state = gridState)
+            }
+        }
+    }
+}
+
+@Composable
+private fun AlbumCard(album: MediaAlbum, onClick: () -> Unit) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(24.dp))
+            .clickable(onClick = onClick),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .aspectRatio(1.15f)
+                .clip(RoundedCornerShape(24.dp)),
+        ) {
+            MediaThumbnail(
+                media = album.cover,
+                modifier = Modifier.fillMaxSize(),
+            )
+            Surface(
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(10.dp),
+                shape = RoundedCornerShape(16.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.94f),
+            ) {
+                FolderGlyph(
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.padding(10.dp).size(24.dp),
+                )
+            }
+        }
+        Column(modifier = Modifier.padding(horizontal = 4.dp)) {
+            Text(
+                text = album.name,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = pluralStringResource(
+                    R.plurals.media_count,
+                    album.media.size,
+                    album.media.size,
+                ),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
