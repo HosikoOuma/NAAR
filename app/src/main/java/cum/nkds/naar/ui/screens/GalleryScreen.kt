@@ -15,8 +15,11 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
@@ -43,11 +46,26 @@ fun GalleryScreen(
     uiState: GalleryUiState,
     onRequestPermission: () -> Unit,
     onMediaClick: (Int) -> Unit,
+    onManageTags: () -> Unit = {},
+    onSelectTag: (String?) -> Unit = {},
+    onBackups: (() -> Unit)? = null,
 ) {
+    Column(modifier = Modifier.fillMaxSize()) {
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+            TextButton(onClick = onManageTags) { Text(stringResource(R.string.tags)) }
+            if (onBackups != null) TextButton(onClick = onBackups) { Text(stringResource(R.string.tag_backups)) }
+        }
+        if (uiState.tags.isNotEmpty()) {
+            LazyRow(contentPadding = PaddingValues(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                item { FilterChip(selected = uiState.selectedTagId == null, onClick = { onSelectTag(null) }, label = { Text(stringResource(R.string.all_media)) }) }
+                items(uiState.tags, key = { it.id }) { tag ->
+                    FilterChip(selected = uiState.selectedTagId == tag.id, onClick = { onSelectTag(tag.id) }, label = { Text(tag.name) })
+                }
+            }
+        }
     if (!uiState.hasPermission) {
         MediaPermissionContent(onRequestPermission)
-        return
-    }
+    } else {
     Column(modifier = Modifier.fillMaxSize()) {
         if (uiState.canRequestMoreMedia) {
             Row(
@@ -69,13 +87,15 @@ fun GalleryScreen(
         when {
             uiState.isLoading && uiState.media.isEmpty() -> GalleryLoadingContent()
             uiState.hasError -> GalleryMessage(stringResource(R.string.gallery_load_error))
-            uiState.media.isEmpty() -> EmptyGalleryContent(
-                title = stringResource(R.string.empty_gallery_title),
-                message = stringResource(R.string.empty_gallery_message),
+            uiState.visibleMedia.isEmpty() -> EmptyGalleryContent(
+                title = stringResource(if (uiState.selectedTagId == null) R.string.empty_gallery_title else R.string.no_tagged_media),
+                message = stringResource(if (uiState.selectedTagId == null) R.string.empty_gallery_message else R.string.choose_another_tag),
             )
 
-            else -> MediaGrid(media = uiState.media, onMediaClick = onMediaClick)
+            else -> MediaGrid(media = uiState.visibleMedia, onMediaClick = onMediaClick)
         }
+    }
+    }
     }
 }
 

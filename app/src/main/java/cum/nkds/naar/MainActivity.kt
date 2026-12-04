@@ -1,7 +1,6 @@
 package cum.nkds.naar
 
 import android.Manifest
-import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -16,13 +15,15 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
-import androidx.core.content.ContextCompat
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.viewmodel.compose.viewModel
 import cum.nkds.naar.ui.gallery.GalleryViewModel
-import cum.nkds.naar.data.MediaAccess
+import cum.nkds.naar.data.readMediaAccess
 import cum.nkds.naar.ui.navigation.NaarNavigation
 import cum.nkds.naar.ui.theme.NaarTheme
 
@@ -61,8 +62,19 @@ private fun NaarApp() {
         galleryViewModel.onAppResumed(access)
     }
 
+    uiState.tagError?.let { message ->
+        AlertDialog(
+            onDismissRequest = galleryViewModel::clearTagError,
+            text = { Text(message) },
+            confirmButton = { TextButton(onClick = galleryViewModel::clearTagError) { Text("OK") } },
+        )
+    }
+
     NaarNavigation(
         uiState = uiState,
+        onCreateTag = galleryViewModel::createTag,
+        onSetTag = galleryViewModel::setTag,
+        onSelectTag = galleryViewModel::selectTag,
         onRequestPermission = {
             permissionLauncher.launch(mediaReadPermissions())
         },
@@ -81,23 +93,4 @@ private fun mediaReadPermissions(): Array<String> = when {
         Manifest.permission.READ_MEDIA_VIDEO,
     )
     else -> arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE)
-}
-
-private fun readMediaAccess(context: android.content.Context): MediaAccess {
-    fun granted(permission: String) =
-        ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED
-
-    if (Build.VERSION.SDK_INT < 33) {
-        val storageGranted = granted(Manifest.permission.READ_EXTERNAL_STORAGE)
-        return MediaAccess(images = storageGranted, videos = storageGranted)
-    }
-    val selectedAccess = Build.VERSION.SDK_INT >= 34 &&
-        granted(Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED)
-    val allImages = granted(Manifest.permission.READ_MEDIA_IMAGES)
-    val allVideos = granted(Manifest.permission.READ_MEDIA_VIDEO)
-    return MediaAccess(
-        images = allImages || selectedAccess,
-        videos = allVideos || selectedAccess,
-        isLimited = !allImages || !allVideos,
-    )
 }

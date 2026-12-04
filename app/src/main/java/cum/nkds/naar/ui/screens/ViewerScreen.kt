@@ -51,6 +51,8 @@ import cum.nkds.naar.data.GalleryMedia
 import cum.nkds.naar.ui.components.MediaZoomState
 import cum.nkds.naar.ui.components.ViewerSystemBars
 import cum.nkds.naar.ui.components.ZoomableMedia
+import cum.nkds.naar.ui.components.TagDialog
+import cum.nkds.naar.data.tags.Tag
 import java.text.DateFormat
 import java.util.Date
 
@@ -66,6 +68,10 @@ fun ViewerScreen(
     mediaIndex: Int,
     isCurrentDestination: Boolean = true,
     onBack: () -> Unit,
+    tags: List<Tag> = emptyList(),
+    mediaTags: Map<String, Set<String>> = emptyMap(),
+    onCreateTag: (String) -> Unit = {},
+    onSetTag: (GalleryMedia, String, Boolean) -> Unit = { _, _, _ -> },
 ) {
     val initialPage = mediaIndex.coerceIn(0, (media.size - 1).coerceAtLeast(0))
     val pagerState = rememberPagerState(
@@ -78,10 +84,18 @@ fun ViewerScreen(
     val playbackStateHolder = rememberSaveableStateHolder()
     var initialPageApplied by rememberSaveable(mediaIndex) { mutableStateOf(false) }
     var controlsVisible by rememberSaveable { mutableStateOf(true) }
+    var showTags by remember { mutableStateOf(false) }
     val context = LocalContext.current
     val toggleControls = { controlsVisible = !controlsVisible }
 
     ViewerSystemBars(controlsVisible = controlsVisible, isActive = isCurrentDestination)
+    if (showTags && currentMedia != null) {
+        TagDialog(
+            tags = tags, assigned = mediaTags[currentMedia.key].orEmpty(),
+            onCreate = onCreateTag, onDismiss = { showTags = false },
+            onSetTag = { id, assigned -> onSetTag(currentMedia, id, assigned) },
+        )
+    }
 
     LaunchedEffect(mediaIndex, media.isEmpty()) {
         if (media.isNotEmpty() && !initialPageApplied) {
@@ -160,6 +174,9 @@ fun ViewerScreen(
                 },
                 actions = {
                     if (currentMedia != null) {
+                        androidx.compose.material3.TextButton(onClick = { showTags = true }) {
+                            Text(stringResource(R.string.tags), color = Color.White)
+                        }
                         IconButton(onClick = { shareMedia(context, currentMedia) }) {
                             Icon(
                                 imageVector = Icons.Rounded.Share,

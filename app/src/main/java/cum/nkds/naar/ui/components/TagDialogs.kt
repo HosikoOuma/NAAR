@@ -1,0 +1,66 @@
+package cum.nkds.naar.ui.components
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import cum.nkds.naar.R
+import cum.nkds.naar.data.tags.Tag
+
+@Composable
+fun TagDialog(
+    tags: List<Tag>,
+    onCreate: (String) -> Unit,
+    onDismiss: () -> Unit,
+    assigned: Set<String>? = null,
+    onSetTag: (String, Boolean) -> Unit = { _, _ -> },
+) {
+    var name by remember { mutableStateOf("") }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.tags)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                LazyColumn(modifier = Modifier.heightIn(max = 300.dp)) {
+                    items(tags, key = { it.id }) { tag ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth().then(
+                                if (assigned != null) Modifier.clickable { onSetTag(tag.id, tag.id !in assigned) } else Modifier,
+                            ),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            if (assigned != null) Checkbox(checked = tag.id in assigned, onCheckedChange = { onSetTag(tag.id, it) })
+                            Text(tag.name)
+                        }
+                    }
+                }
+                OutlinedTextField(
+                    value = name, onValueChange = { name = it }, singleLine = true,
+                    label = { Text(stringResource(R.string.tag_name)) },
+                )
+                TextButton(onClick = { onCreate(name); name = "" }, enabled = name.isNotBlank()) {
+                    Text(stringResource(R.string.create_tag))
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.done)) } },
+    )
+}

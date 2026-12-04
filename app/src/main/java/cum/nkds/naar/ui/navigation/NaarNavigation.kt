@@ -5,6 +5,13 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.LaunchedEffect
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.compose.ui.Modifier
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
@@ -18,6 +25,8 @@ import cum.nkds.naar.ui.screens.AlbumsScreen
 import cum.nkds.naar.ui.screens.GalleryScreen
 import cum.nkds.naar.ui.screens.ViewerScreen
 import cum.nkds.naar.ui.theme.NaarTheme
+import cum.nkds.naar.data.GalleryMedia
+import cum.nkds.naar.ui.components.TagDialog
 import java.util.Base64
 
 private object NaarRoute {
@@ -31,8 +40,22 @@ private object NaarRoute {
 fun NaarNavigation(
     uiState: GalleryUiState,
     onRequestPermission: () -> Unit,
+    onCreateTag: (String) -> Unit = {},
+    onSetTag: (GalleryMedia, String, Boolean) -> Unit = { _, _, _ -> },
+    onSelectTag: (String?) -> Unit = {},
 ) {
     val navController = rememberNavController()
+    var showTags by remember { mutableStateOf(false) }
+    // Keep the viewer stable when removing the active filter's tag from its photo.
+    var viewerMedia by remember { mutableStateOf<List<GalleryMedia>?>(null) }
+    var availableViewerMedia by remember { mutableStateOf<List<GalleryMedia>?>(null) }
+    LaunchedEffect(viewerMedia, uiState.media) {
+        availableViewerMedia = withContext(Dispatchers.Default) {
+            val available = uiState.media.mapTo(HashSet()) { it.key }
+            viewerMedia?.filter { it.key in available }
+        }
+    }
+    if (showTags) TagDialog(uiState.tags, onCreateTag, { showTags = false })
     val currentEntry = navController.currentBackStackEntryAsState().value
     val currentRoute = currentEntry?.destination?.route
     val selectedTab = when {
@@ -96,7 +119,13 @@ fun NaarNavigation(
                 GalleryScreen(
                     uiState = uiState,
                     onRequestPermission = onRequestPermission,
-                    onMediaClick = { index -> navController.navigate("viewer/$index") },
+                    onMediaClick = { index ->
+                        viewerMedia = uiState.visibleMedia
+                        availableViewerMedia = viewerMedia
+                        navController.navigate("viewer/$index")
+                    },
+                    onManageTags = { showTags = true },
+                    onSelectTag = onSelectTag,
                 )
             }
         }
@@ -126,6 +155,8 @@ fun NaarNavigation(
                     onBack = { navController.navigateUp() },
                     onMediaClick = { index ->
                         album?.let {
+                            viewerMedia = it.media
+                            availableViewerMedia = viewerMedia
                             navController.navigate(
                                 "viewer/$index?albumKey=${albumKey(it.id)}",
                             )
@@ -147,7 +178,7 @@ fun NaarNavigation(
             ),
         ) { entry ->
             val albumKey = entry.arguments?.getString("albumKey")
-            val media = if (albumKey == null) {
+            val media = if (!uiState.hasPermission) emptyList() else availableViewerMedia ?: viewerMedia ?: if (albumKey == null) {
                 uiState.media
             } else {
                 uiState.albums.firstOrNull { albumKey(it.id) == albumKey }?.media.orEmpty()
@@ -159,6 +190,10 @@ fun NaarNavigation(
                     mediaIndex = entry.arguments?.getInt("mediaIndex") ?: 0,
                     isCurrentDestination = currentEntry == entry,
                     onBack = { navController.navigateUp() },
+                    tags = uiState.tags,
+                    mediaTags = uiState.mediaTags,
+                    onCreateTag = onCreateTag,
+                    onSetTag = onSetTag,
                 )
             }
         }

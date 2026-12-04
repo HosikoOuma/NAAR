@@ -2,6 +2,7 @@ package cum.nkds.naar.ui.gallery
 
 import cum.nkds.naar.data.GalleryMedia
 import cum.nkds.naar.data.MediaAlbum
+import cum.nkds.naar.data.tags.Tag
 import java.util.LinkedHashMap
 
 data class GalleryUiState(
@@ -12,6 +13,11 @@ data class GalleryUiState(
     val media: List<GalleryMedia> = emptyList(),
     val albums: List<MediaAlbum> = buildMediaAlbums(media),
     val isLoadingAlbums: Boolean = false,
+    val tags: List<Tag> = emptyList(),
+    val mediaTags: Map<String, Set<String>> = emptyMap(),
+    val selectedTagId: String? = null,
+    val visibleMedia: List<GalleryMedia> = media,
+    val tagError: String? = null,
 ) {
     companion object {
         const val UNKNOWN_ALBUM_ID = "naar:unknown-album"

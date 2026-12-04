@@ -5,8 +5,12 @@ import coil.ImageLoader
 import coil.ImageLoaderFactory
 import coil.decode.VideoFrameDecoder
 import coil.memory.MemoryCache
+import cum.nkds.naar.data.tags.TagDatabase
+import cum.nkds.naar.data.tags.TagRepository
 
 class NaarApplication : Application(), ImageLoaderFactory {
+    val tagRepository by lazy { TagRepository(TagDatabase.open(this)) }
+
     override fun newImageLoader(): ImageLoader = ImageLoader.Builder(this)
         .components { add(VideoFrameDecoder.Factory()) }
         .memoryCache {

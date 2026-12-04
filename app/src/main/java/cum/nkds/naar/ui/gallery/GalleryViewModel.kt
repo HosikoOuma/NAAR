@@ -8,19 +8,38 @@ import android.os.Looper
 import android.provider.MediaStore
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import cum.nkds.naar.NaarApplication
+import cum.nkds.naar.data.GalleryMedia
 import cum.nkds.naar.data.MediaAccess
+import cum.nkds.naar.data.MediaCatalogue
 import cum.nkds.naar.data.MediaStoreRepository
+import cum.nkds.naar.data.tags.MediaIndex
+import cum.nkds.naar.data.tags.TagProjection
+import cum.nkds.naar.data.tags.TagRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-class GalleryViewModel(application: Application) : AndroidViewModel(application) {
-    private val repository = MediaStoreRepository(application)
+class GalleryViewModel internal constructor(
+    application: Application,
+    private val repository: MediaCatalogue,
+    private val tagRepository: TagRepository,
+) : AndroidViewModel(application) {
+    constructor(application: Application) : this(
+        application, MediaStoreRepository(application), (application as NaarApplication).tagRepository,
+    )
+    private val mediaIndex = MutableStateFlow(MediaIndex(emptyList()))
+    private val selectedTag = MutableStateFlow<String?>(null)
+    private val tagError = MutableStateFlow<String?>(null)
     private var mediaAccess = MediaAccess()
     private var refreshJob: Job? = null
     private val refreshHandler = Handler(Looper.getMainLooper())
@@ -33,7 +52,41 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
     }
 
     private val _uiState = MutableStateFlow(GalleryUiState())
-    val uiState = _uiState.asStateFlow()
+    private val tagProjection = combine(tagRepository.observeSnapshot(), mediaIndex) { snapshot, index ->
+        TagProjection.build(snapshot, index)
+    }.catch {
+        tagError.value = "Could not read saved tags."
+        emit(TagProjection())
+    }.flowOn(Dispatchers.Default)
+
+    val uiState = combine(_uiState, tagProjection, selectedTag, tagError) { state, tags, filter, error ->
+        state.copy(
+            tags = tags.tags,
+            mediaTags = tags.assignmentsByMedia,
+            selectedTagId = filter,
+            visibleMedia = if (filter == null) state.media else state.media.filter { filter in tags.assignmentsByMedia[it.key].orEmpty() },
+            tagError = error,
+        )
+    }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), GalleryUiState())
+
+    fun selectTag(id: String?) { selectedTag.value = id }
+    fun clearTagError() { tagError.value = null }
+    fun createTag(name: String) = editTags { tagRepository.createTag(name) }
+    fun setTag(media: GalleryMedia, tagId: String, assigned: Boolean) = editTags {
+        tagRepository.setTag(media.indexed(), mediaIndex.value, tagId, assigned)
+    }
+
+    private fun editTags(action: suspend () -> Unit) {
+        viewModelScope.launch {
+            try {
+                action()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                tagError.value = error.message ?: "Could not save tags."
+            }
+        }
+    }
 
     init {
         application.contentResolver.registerContentObserver(
@@ -54,19 +107,22 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
         if (!access.hasAccess) {
             refreshJob?.cancel()
             _uiState.value = GalleryUiState()
+            mediaIndex.value = MediaIndex(emptyList())
             return
         }
 
         _uiState.update { it.copy(hasPermission = true, canRequestMoreMedia = access.isLimited) }
         if (accessChanged) {
-            // Drop inaccessible items immediately if a permission has been revoked.
+            // Clear immediately; loading the new accessible selection happens on IO.
             _uiState.update { state ->
                 state.copy(
-                    media = state.media.filter { if (it.isVideo) access.videos else access.images },
+                    media = emptyList(),
                     albums = emptyList(),
+                    isLoading = true,
                     isLoadingAlbums = true,
                 )
             }
+            mediaIndex.value = MediaIndex(emptyList())
             refresh()
         }
     }
@@ -85,22 +141,31 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
             }
             try {
                 val media = repository.getMedia(mediaAccess)
+                val (albums, index) = withContext(Dispatchers.Default) {
+                    buildMediaAlbums(media) to MediaIndex(media.map { it.indexed() })
+                }
+                mediaIndex.value = index
                 _uiState.update {
                     it.copy(
                         isLoading = false,
                         hasError = false,
                         media = media,
-                        isLoadingAlbums = true,
+                        albums = albums,
+                        isLoadingAlbums = false,
                     )
                 }
-                val albums = withContext(Dispatchers.Default) { buildMediaAlbums(media) }
-                _uiState.update {
-                    it.copy(albums = albums, isLoadingAlbums = false)
+                try {
+                    tagRepository.reconcile(index)
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    tagError.value = "Could not update tag references. Your saved tags are retained."
                 }
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: SecurityException) {
                 _uiState.value = GalleryUiState(hasPermission = false)
+                mediaIndex.value = MediaIndex(emptyList())
             } catch (_: Exception) {
                 _uiState.update {
                     it.copy(isLoading = false, isLoadingAlbums = false, hasError = true)

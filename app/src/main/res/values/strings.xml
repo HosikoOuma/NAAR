@@ -30,6 +30,14 @@
     <string name="video_progress">Video position</string>
     <string name="video_playback_error">Could not play this video.</string>
     <string name="retry">Retry</string>
+    <string name="tags">Tags</string>
+    <string name="tag_name">Tag name</string>
+    <string name="create_tag">Create tag</string>
+    <string name="done">Done</string>
+    <string name="all_media">All media</string>
+    <string name="no_tagged_media">No available media with this tag</string>
+    <string name="choose_another_tag">Choose another tag or check media access.</string>
+    <string name="tag_backups">Tag backups</string>
 
     <plurals name="media_count">
         <item quantity="one">%1$d item</item>
