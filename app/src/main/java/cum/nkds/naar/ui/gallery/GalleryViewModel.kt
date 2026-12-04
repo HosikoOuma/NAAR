@@ -11,11 +11,13 @@ import androidx.lifecycle.viewModelScope
 import cum.nkds.naar.data.MediaAccess
 import cum.nkds.naar.data.MediaStoreRepository
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 class GalleryViewModel(application: Application) : AndroidViewModel(application) {
     private val repository = MediaStoreRepository(application.contentResolver)
@@ -59,16 +61,18 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
         if (accessChanged) {
             // Drop inaccessible items immediately if a permission has been revoked.
             _uiState.update { state ->
-                state.copy(media = state.media.filter { if (it.isVideo) access.videos else access.images })
+                state.copy(
+                    media = state.media.filter { if (it.isVideo) access.videos else access.images },
+                    albums = emptyList(),
+                    isLoadingAlbums = true,
+                )
             }
             refresh()
         }
     }
 
     fun onAppResumed(access: MediaAccess) {
-        val sameAccess = mediaAccess == access
         onPermissionChanged(access)
-        if (access.hasAccess && sameAccess) refresh()
     }
 
     fun refresh() {
@@ -81,13 +85,26 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
             }
             try {
                 val media = repository.getMedia(mediaAccess)
-                _uiState.update { it.copy(isLoading = false, hasError = false, media = media) }
+                _uiState.update {
+                    it.copy(
+                        isLoading = false,
+                        hasError = false,
+                        media = media,
+                        isLoadingAlbums = true,
+                    )
+                }
+                val albums = withContext(Dispatchers.Default) { buildMediaAlbums(media) }
+                _uiState.update {
+                    it.copy(albums = albums, isLoadingAlbums = false)
+                }
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: SecurityException) {
                 _uiState.value = GalleryUiState(hasPermission = false)
             } catch (_: Exception) {
-                _uiState.update { it.copy(isLoading = false, hasError = true) }
+                _uiState.update {
+                    it.copy(isLoading = false, isLoadingAlbums = false, hasError = true)
+                }
             }
         }
     }

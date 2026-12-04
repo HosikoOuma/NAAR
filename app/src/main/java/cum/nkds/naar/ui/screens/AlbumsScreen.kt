@@ -43,6 +43,7 @@ fun AlbumsScreen(
     when {
         !uiState.hasPermission -> MediaPermissionContent(onRequestPermission)
         uiState.isLoading && uiState.media.isEmpty() -> GalleryLoadingContent()
+        uiState.isLoadingAlbums -> GalleryLoadingContent()
         uiState.hasError -> GalleryMessage(stringResource(R.string.gallery_load_error))
         uiState.albums.isEmpty() -> EmptyGalleryContent(
             title = stringResource(R.string.empty_albums_title),

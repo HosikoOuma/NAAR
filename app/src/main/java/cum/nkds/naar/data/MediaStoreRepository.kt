@@ -11,13 +11,18 @@ class MediaStoreRepository(
     private val contentResolver: ContentResolver,
 ) {
     suspend fun getMedia(access: MediaAccess): List<GalleryMedia> = withContext(Dispatchers.IO) {
-        buildList {
-            if (access.images) addAll(queryMedia(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, MediaType.Image))
-            if (access.videos) addAll(queryMedia(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, MediaType.Video))
-        }.sortedWith(compareByDescending<GalleryMedia> { it.dateTaken }.thenByDescending { it.id })
+        val media = ArrayList<GalleryMedia>()
+        if (access.images) {
+            queryMedia(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, MediaType.Image, media)
+        }
+        if (access.videos) {
+            queryMedia(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, MediaType.Video, media)
+        }
+        media.sortWith(compareByDescending<GalleryMedia> { it.dateTaken }.thenByDescending { it.id })
+        media
     }
 
-    private fun queryMedia(collection: Uri, type: MediaType): List<GalleryMedia> {
+    private fun queryMedia(collection: Uri, type: MediaType, destination: MutableList<GalleryMedia>) {
         val projection = mutableListOf(
             MediaStore.Images.Media._ID,
             MediaStore.Images.Media.DISPLAY_NAME,
@@ -32,12 +37,12 @@ class MediaStoreRepository(
             if (type == MediaType.Video) add(MediaStore.Video.Media.DURATION)
         }.toTypedArray()
 
-        return contentResolver.query(
+        contentResolver.query(
             collection,
             projection,
             null,
             null,
-            "${MediaStore.Images.Media.DATE_ADDED} DESC, ${MediaStore.Images.Media._ID} DESC",
+            null,
         )?.use { cursor ->
             val idColumn = cursor.getColumnIndexOrThrow(MediaStore.Images.Media._ID)
             val nameColumn = cursor.getColumnIndex(MediaStore.Images.Media.DISPLAY_NAME)
@@ -50,33 +55,31 @@ class MediaStoreRepository(
             val mimeColumn = cursor.getColumnIndex(MediaStore.MediaColumns.MIME_TYPE)
             val durationColumn = cursor.getColumnIndex(MediaStore.Video.Media.DURATION)
 
-            buildList {
-                while (cursor.moveToNext()) {
-                    val id = cursor.getLong(idColumn)
-                    val addedAt = cursor.longOrZero(addedColumn) * 1_000L
-                    val takenAt = cursor.longOrZero(takenColumn).takeIf { it > 0L } ?: addedAt
+            while (cursor.moveToNext()) {
+                val id = cursor.getLong(idColumn)
+                val addedAt = cursor.longOrZero(addedColumn) * 1_000L
+                val takenAt = cursor.longOrZero(takenColumn).takeIf { it > 0L } ?: addedAt
 
-                    add(
-                        GalleryMedia(
-                            id = id,
-                            uri = ContentUris.withAppendedId(collection, id),
-                            displayName = cursor.stringOrDefault(nameColumn, "Untitled media"),
-                            dateTaken = takenAt,
-                            width = cursor.intOrZero(widthColumn),
-                            height = cursor.intOrZero(heightColumn),
-                            albumName = cursor.stringOrNull(albumColumn),
-                            albumId = cursor.stringOrNull(albumIdColumn),
-                            type = type,
-                            mimeType = cursor.stringOrDefault(
-                                mimeColumn,
-                                if (type == MediaType.Video) "video/*" else "image/*",
-                            ),
-                            durationMs = cursor.longOrZero(durationColumn).coerceAtLeast(0L),
+                destination.add(
+                    GalleryMedia(
+                        id = id,
+                        uri = ContentUris.withAppendedId(collection, id),
+                        displayName = cursor.stringOrDefault(nameColumn, "Untitled media"),
+                        dateTaken = takenAt,
+                        width = cursor.intOrZero(widthColumn),
+                        height = cursor.intOrZero(heightColumn),
+                        albumName = cursor.stringOrNull(albumColumn),
+                        albumId = cursor.stringOrNull(albumIdColumn),
+                        type = type,
+                        mimeType = cursor.stringOrDefault(
+                            mimeColumn,
+                            if (type == MediaType.Video) "video/*" else "image/*",
                         ),
-                    )
-                }
+                        durationMs = cursor.longOrZero(durationColumn).coerceAtLeast(0L),
+                    ),
+                )
             }
-        }.orEmpty()
+        }
     }
 }
 
