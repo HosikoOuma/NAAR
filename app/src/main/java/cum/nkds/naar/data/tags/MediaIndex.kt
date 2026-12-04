@@ -83,8 +83,13 @@ class MediaIndex(val media: List<IndexedMedia>) {
         if (identity != null) {
             // A row ID is trustworthy only within the same MediaStore database version,
             // with its original generation. This supports renames/moves within that row.
-            val sameRow = identities[identity]?.singleOrNull() ?: return null
-            return sameRow.takeIf { reference.sizeBytes == null || it.sizeBytes == reference.sizeBytes }
+            val sameRow = identities[identity]?.singleOrNull()
+            if (sameRow != null && (reference.sizeBytes == null || sameRow.sizeBytes == reference.sizeBytes)) {
+                return sameRow
+            }
+            // A stored identity is stronger evidence than a location. If it no
+            // longer agrees, do not silently fall back to a possibly reused path.
+            return null
         }
         return exact(reference.location())?.takeIf {
             (reference.sizeBytes == null || reference.sizeBytes == it.sizeBytes) &&

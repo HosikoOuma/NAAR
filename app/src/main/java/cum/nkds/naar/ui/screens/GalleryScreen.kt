@@ -63,10 +63,10 @@ fun GalleryScreen(
                 }
             }
         }
-    if (!uiState.hasPermission) {
-        MediaPermissionContent(onRequestPermission)
-    } else {
-    Column(modifier = Modifier.fillMaxSize()) {
+        if (!uiState.hasPermission) {
+            Box(modifier = Modifier.weight(1f)) { MediaPermissionContent(onRequestPermission) }
+        } else {
+            Column(modifier = Modifier.fillMaxWidth().weight(1f)) {
         if (uiState.canRequestMoreMedia) {
             Row(
                 modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp),
@@ -94,8 +94,8 @@ fun GalleryScreen(
 
             else -> MediaGrid(media = uiState.visibleMedia, onMediaClick = onMediaClick)
         }
-    }
-    }
+            }
+        }
     }
 }
 

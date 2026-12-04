@@ -37,7 +37,15 @@ class TagRepository(val database: TagDatabase) {
         database.withTransaction {
             require(media.location != null) { "This media has no reliable storage location yet. Refresh the gallery and try again." }
             require(dao.tags().any { it.id == tagId }) { "This tag no longer exists." }
-            val references = dao.media().filter { index.match(it)?.key == media.key }
+            val location = requireNotNull(media.location)
+            val candidates = LinkedHashMap<String, MediaReference>()
+            dao.referencesAt(location.volume, location.folder, location.name).forEach { candidates[it.id] = it }
+            media.identity?.let { identity ->
+                dao.referencesByIdentity(
+                    identity.volume, identity.type, identity.id, identity.version, identity.generationAdded,
+                ).forEach { candidates[it.id] = it }
+            }
+            val references = candidates.values.filter { index.match(it)?.key == media.key }
             if (assigned) {
                 val reference = references.firstOrNull() ?: MediaReference(
                     displayName = media.location?.name ?: "Untitled media",

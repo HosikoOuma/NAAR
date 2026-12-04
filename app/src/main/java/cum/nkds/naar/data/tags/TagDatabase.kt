@@ -18,6 +18,12 @@ interface TagDao {
     @Query("SELECT * FROM media_references ORDER BY id")
     suspend fun media(): List<MediaReference>
 
+    @Query("SELECT * FROM media_references WHERE volumeName = :volume AND relativePath = :folder AND displayName = :name")
+    suspend fun referencesAt(volume: String, folder: String, name: String): List<MediaReference>
+
+    @Query("SELECT * FROM media_references WHERE boundVolume = :volume AND boundMediaType = :type AND boundStoreId = :id AND boundStoreVersion = :version AND boundGenerationAdded = :generation")
+    suspend fun referencesByIdentity(volume: String, type: String, id: Long, version: String, generation: Long): List<MediaReference>
+
     @Query("SELECT * FROM media_tags ORDER BY mediaId, tagId")
     suspend fun assignments(): List<MediaTag>
 

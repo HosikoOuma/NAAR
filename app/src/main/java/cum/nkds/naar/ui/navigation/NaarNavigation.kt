@@ -24,6 +24,7 @@ import cum.nkds.naar.ui.screens.AlbumScreen
 import cum.nkds.naar.ui.screens.AlbumsScreen
 import cum.nkds.naar.ui.screens.GalleryScreen
 import cum.nkds.naar.ui.screens.ViewerScreen
+import cum.nkds.naar.ui.screens.TagBackupsScreen
 import cum.nkds.naar.ui.theme.NaarTheme
 import cum.nkds.naar.data.GalleryMedia
 import cum.nkds.naar.ui.components.TagDialog
@@ -34,6 +35,7 @@ private object NaarRoute {
     const val Albums = "albums"
     const val Album = "album/{albumKey}"
     const val Viewer = "viewer/{mediaIndex}?albumKey={albumKey}"
+    const val Backups = "tag-backups"
 }
 
 @Composable
@@ -63,7 +65,7 @@ fun NaarNavigation(
         else -> NaarRoute.Photos
     }
     val onSelectTab: (String) -> Unit = { route ->
-        if (route != selectedTab) {
+        if (route != selectedTab || currentRoute == NaarRoute.Backups) {
             navController.navigate(route) {
                 popUpTo(NaarRoute.Photos) { saveState = true }
                 launchSingleTop = true
@@ -121,11 +123,12 @@ fun NaarNavigation(
                     onRequestPermission = onRequestPermission,
                     onMediaClick = { index ->
                         viewerMedia = uiState.visibleMedia
-                        availableViewerMedia = viewerMedia
+                        availableViewerMedia = null
                         navController.navigate("viewer/$index")
                     },
                     onManageTags = { showTags = true },
                     onSelectTag = onSelectTag,
+                    onBackups = { navController.navigate(NaarRoute.Backups) },
                 )
             }
         }
@@ -139,6 +142,12 @@ fun NaarNavigation(
                         navController.navigate("album/${albumKey(album.id)}")
                     },
                 )
+            }
+        }
+
+        composable(NaarRoute.Backups) {
+            BrowseScaffold(selectedTab = NaarRoute.Photos, onSelectTab = onSelectTab) {
+                TagBackupsScreen(onBack = { navController.navigateUp() })
             }
         }
 
@@ -156,7 +165,7 @@ fun NaarNavigation(
                     onMediaClick = { index ->
                         album?.let {
                             viewerMedia = it.media
-                            availableViewerMedia = viewerMedia
+                            availableViewerMedia = null
                             navController.navigate(
                                 "viewer/$index?albumKey=${albumKey(it.id)}",
                             )
