@@ -17,6 +17,7 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.AlertDialog
@@ -30,7 +31,6 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -51,9 +51,12 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import coil.compose.AsyncImage
 import cum.nkds.naar.R
 import cum.nkds.naar.data.GalleryMedia
+import cum.nkds.naar.data.ImageDisplayInfo
+import cum.nkds.naar.data.mediaImageRequest
 import cum.nkds.naar.ui.components.MediaZoomState
 import cum.nkds.naar.ui.components.ViewerSystemBars
-import cum.nkds.naar.ui.components.ZoomableMedia
+import cum.nkds.naar.ui.components.MediaDetailsDialog
+import cum.nkds.naar.ui.components.rememberViewerColorMode
 import cum.nkds.naar.ui.components.TagDialog
 import cum.nkds.naar.data.tags.Tag
 import java.text.DateFormat
@@ -95,10 +98,16 @@ fun ViewerScreen(
     var showTags by remember { mutableStateOf(false) }
     var showTrashConfirmation by remember { mutableStateOf(false) }
     var showPermanentDeleteConfirmation by remember { mutableStateOf(false) }
+    var showDetails by rememberSaveable(currentMedia?.key) { mutableStateOf(false) }
+    var imageInfo by remember(currentMedia?.key) { mutableStateOf<ImageDisplayInfo?>(null) }
     val context = LocalContext.current
     val toggleControls = { controlsVisible = !controlsVisible }
 
     ViewerSystemBars(controlsVisible = controlsVisible, isActive = isCurrentDestination)
+    val colorModeRedraw = rememberViewerColorMode(imageInfo = imageInfo, isActive = isCurrentDestination)
+    if (showDetails && currentMedia != null) {
+        MediaDetailsDialog(media = currentMedia, imageInfo = imageInfo, onDismiss = { showDetails = false })
+    }
     if (showTags && currentMedia != null) {
         TagDialog(
             tags = tags, assigned = mediaTags[currentMedia.key].orEmpty(),
@@ -181,17 +190,24 @@ fun ViewerScreen(
                                 VideoPage(
                                     media = item,
                                     zoomState = zoomState,
-                                    isActive = isCurrentDestination && !pagerState.isScrollInProgress,
+                                    isActive = isCurrentDestination && !pagerState.isScrollInProgress && !showDetails,
                                     controlsVisible = controlsVisible,
                                     onTap = toggleControls,
                                 )
                             } else {
-                                ImagePage(media = item, zoomState = zoomState, onTap = toggleControls)
+                                ImagePage(
+                                    media = item,
+                                    zoomState = zoomState,
+                                    isActive = isCurrentDestination && !pagerState.isScrollInProgress && !showDetails,
+                                    onDisplayInfo = { imageInfo = it },
+                                    colorModeRedraw = colorModeRedraw,
+                                    onTap = toggleControls,
+                                )
                             }
                         }
                     } else {
                         AsyncImage(
-                            model = item.uri,
+                            model = remember(context, item) { mediaImageRequest(context, item, animate = false) },
                             contentDescription = item.displayName,
                             contentScale = ContentScale.Fit,
                             modifier = Modifier.fillMaxSize(),
@@ -250,6 +266,13 @@ fun ViewerScreen(
                                 Text(stringResource(R.string.delete_short), color = Color.White)
                             }
                         }
+                        IconButton(onClick = { showDetails = true }) {
+                            Icon(
+                                imageVector = Icons.Rounded.Info,
+                                contentDescription = stringResource(R.string.media_information),
+                                tint = Color.White,
+                            )
+                        }
                         IconButton(onClick = { shareMedia(context, currentMedia) }) {
                             Icon(
                                 imageVector = Icons.Rounded.Share,
@@ -267,32 +290,6 @@ fun ViewerScreen(
                 ),
             )
         }
-    }
-}
-
-@Composable
-private fun ImagePage(media: GalleryMedia, zoomState: MediaZoomState, onTap: () -> Unit) {
-    var aspectRatio by remember(media.key) {
-        mutableFloatStateOf(if (media.height > 0) media.width.toFloat() / media.height else 1f)
-    }
-    ZoomableMedia(
-        state = zoomState,
-        aspectRatio = aspectRatio,
-        modifier = Modifier.fillMaxSize(),
-        onTap = onTap,
-    ) { modifier ->
-        AsyncImage(
-            model = media.uri,
-            contentDescription = media.displayName,
-            contentScale = ContentScale.Fit,
-            modifier = modifier,
-            onSuccess = { result ->
-                val drawable = result.result.drawable
-                if (drawable.intrinsicWidth > 0 && drawable.intrinsicHeight > 0) {
-                    aspectRatio = drawable.intrinsicWidth.toFloat() / drawable.intrinsicHeight
-                }
-            },
-        )
     }
 }
 

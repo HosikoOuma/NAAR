@@ -206,6 +206,24 @@ class ViewerInteractionTest {
     }
 
     @Test
+    fun informationOpensForTheCurrentMediaAndCanBeDismissed() {
+        val media = fixture()
+        compose.setContent {
+            NaarTheme(darkTheme = true) {
+                ViewerScreen(listOf(media), isLoading = false, mediaIndex = 0, onBack = {})
+            }
+        }
+        compose.onNodeWithContentDescription("Media information").performClick()
+        compose.onNodeWithText("Media information").assertIsDisplayed()
+        compose.onNodeWithText("image/png").assertIsDisplayed()
+        compose.onNodeWithText("32 × 48 px").assertIsDisplayed()
+        compose.onNodeWithText("File size").assertIsDisplayed()
+        compose.onNodeWithText("Done").performClick()
+        compose.onNodeWithText("Media information").assertDoesNotExist()
+        compose.onNodeWithText(media.displayName).assertIsDisplayed()
+    }
+
+    @Test
     fun movingMediaToTrashRequiresConfirmation() {
         val media = fixture()
         var trashed: GalleryMedia? = null

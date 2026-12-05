@@ -4,6 +4,7 @@ import android.app.Application
 import coil.ImageLoader
 import coil.ImageLoaderFactory
 import coil.decode.VideoFrameDecoder
+import coil.decode.ImageDecoderDecoder
 import coil.memory.MemoryCache
 import cum.nkds.naar.data.tags.TagDatabase
 import cum.nkds.naar.data.tags.TagRepository
@@ -12,7 +13,10 @@ class NaarApplication : Application(), ImageLoaderFactory {
     val tagRepository by lazy { TagRepository(TagDatabase.open(this)) }
 
     override fun newImageLoader(): ImageLoader = ImageLoader.Builder(this)
-        .components { add(VideoFrameDecoder.Factory()) }
+        .components {
+            add(ImageDecoderDecoder.Factory())
+            add(VideoFrameDecoder.Factory())
+        }
         .memoryCache {
             MemoryCache.Builder(this)
                 .maxSizePercent(0.1)

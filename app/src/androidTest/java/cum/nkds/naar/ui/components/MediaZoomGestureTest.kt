@@ -97,7 +97,7 @@ class MediaZoomGestureTest {
     }
 
     @Test
-    fun videoTextureAlsoReceivesDoubleTapZoom() {
+    fun videoSurfaceAlsoReceivesDoubleTapZoom() {
         showViewer(videoSurface = true)
         compose.onNodeWithTag("media").performTouchInput { doubleClick(center) }
         compose.runOnIdle {

@@ -178,6 +178,7 @@ fun VideoPage(
                 AndroidView(
                     factory = { viewContext ->
                         (LayoutInflater.from(viewContext).inflate(R.layout.viewer_video, null) as PlayerView).apply {
+                            setEnableComposeSurfaceSyncWorkaround(true)
                             this.player = player
                         }
                     },
