@@ -81,6 +81,9 @@ class GalleryViewModel internal constructor(
     fun setTag(media: GalleryMedia, tagId: String, assigned: Boolean) = editTags {
         tagRepository.setTag(media.indexed(), mediaIndex.value, tagId, assigned)
     }
+    fun setTags(media: List<GalleryMedia>, tagId: String, assigned: Boolean) = editTags {
+        tagRepository.setTags(media.map { it.indexed() }, mediaIndex.value, tagId, assigned)
+    }
 
     private fun editTags(action: suspend () -> Unit) {
         viewModelScope.launch {
@@ -161,7 +164,9 @@ class GalleryViewModel internal constructor(
                     MediaStoreInstanceId.get(getApplication<Application>())
                 }
                 val (albums, index) = withContext(Dispatchers.Default) {
-                    buildMediaAlbums(media) to MediaIndex(media.map { it.indexed(storeFingerprint) }, storeFingerprint)
+                    buildMediaAlbums(media) to MediaIndex(
+                        (media + trashedMedia.first).map { it.indexed(storeFingerprint) }, storeFingerprint,
+                    )
                 }
                 mediaIndex.value = index
                 _uiState.update {

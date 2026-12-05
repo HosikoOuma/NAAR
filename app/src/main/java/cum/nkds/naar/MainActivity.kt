@@ -1,6 +1,7 @@
 package cum.nkds.naar
 
 import android.Manifest
+import android.app.Activity
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -49,6 +50,7 @@ private fun NaarApp() {
     val galleryViewModel: GalleryViewModel = viewModel()
     val uiState by galleryViewModel.uiState.collectAsStateWithLifecycle()
     var mediaAccess by remember { mutableStateOf(readMediaAccess(context)) }
+    var mediaRequests by remember { mutableStateOf<List<MediaStoreAction>>(emptyList()) }
 
     val permissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestMultiplePermissions(),
@@ -58,25 +60,30 @@ private fun NaarApp() {
 
     val mediaStoreRequestLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.StartIntentSenderForResult(),
-    ) {
+    ) { result ->
+        mediaRequests = if (result.resultCode == Activity.RESULT_OK) mediaRequests.drop(1) else emptyList()
         galleryViewModel.refresh()
     }
 
     fun updateTrashedMedia(media: List<GalleryMedia>, trashed: Boolean) {
         if (media.isEmpty()) return
-        try {
-            val request = MediaStore.createTrashRequest(context.contentResolver, media.map { it.uri }, trashed)
-            mediaStoreRequestLauncher.launch(IntentSenderRequest.Builder(request.intentSender).build())
-        } catch (_: Exception) {
-            Toast.makeText(context, R.string.trash_request_error, Toast.LENGTH_LONG).show()
-        }
+        mediaRequests = media.distinctBy { it.key }.chunked(500).map { MediaStoreAction(it, trashed) }
     }
 
-    fun permanentlyDeleteMedia(media: GalleryMedia) {
+    fun permanentlyDeleteMedia(media: List<GalleryMedia>) {
+        if (media.isEmpty()) return
+        mediaRequests = media.distinctBy { it.key }.chunked(500).map { MediaStoreAction(it, null) }
+    }
+
+    LaunchedEffect(mediaRequests) {
+        val action = mediaRequests.firstOrNull() ?: return@LaunchedEffect
         try {
-            val request = MediaStore.createDeleteRequest(context.contentResolver, listOf(media.uri))
+            val uris = action.media.map { it.uri }
+            val request = if (action.trashed == null) MediaStore.createDeleteRequest(context.contentResolver, uris)
+            else MediaStore.createTrashRequest(context.contentResolver, uris, action.trashed)
             mediaStoreRequestLauncher.launch(IntentSenderRequest.Builder(request.intentSender).build())
         } catch (_: Exception) {
+            mediaRequests = emptyList()
             Toast.makeText(context, R.string.trash_request_error, Toast.LENGTH_LONG).show()
         }
     }
@@ -110,9 +117,14 @@ private fun NaarApp() {
         },
         onTrashMedia = { media -> updateTrashedMedia(listOf(media), true) },
         onRestoreMedia = { media -> updateTrashedMedia(listOf(media), false) },
-        onDeleteTrashedMedia = ::permanentlyDeleteMedia,
+        onDeleteTrashedMedia = { permanentlyDeleteMedia(listOf(it)) },
+        onTrashSelection = { updateTrashedMedia(it, true) },
+        onDeleteTrashedSelection = ::permanentlyDeleteMedia,
+        onSetSelectionTag = galleryViewModel::setTags,
     )
 }
+
+private data class MediaStoreAction(val media: List<GalleryMedia>, val trashed: Boolean?)
 
 private fun mediaReadPermissions(): Array<String> = when {
     Build.VERSION.SDK_INT >= 34 -> arrayOf(

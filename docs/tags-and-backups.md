@@ -55,7 +55,7 @@ synthetic inputs may be used in automated tests. Before importing a real backup,
 rerun the analysis against the phone's current accessible MediaStore; previously
 reported counts are not acceptance criteria for a later catalogue.
 
-The backup screen is available from Gallery → **Database backups**. Import uses the
+Tag management and backups are available from Gallery → **Settings**. Import uses the
 system document picker; analysis does not write to Room. Press **Import** only
 after reviewing the fresh match counts. MediaStore permissions are not expanded
 for backup access: without them, analysis reports no accessible media and keeps

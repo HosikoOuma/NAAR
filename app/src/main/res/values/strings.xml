@@ -2,6 +2,7 @@
     <string name="app_name">NAAR</string>
     <string name="tab_photos">Gallery</string>
     <string name="tab_albums">Albums</string>
+    <string name="tab_search">Search</string>
     <string name="tab_trash">Trash</string>
     <string name="loading_photos">Loading your photos and videos</string>
     <string name="gallery_load_error">Could not load media. Try reopening the gallery.</string>
@@ -21,6 +22,18 @@
     <string name="scroll_gallery">Scroll gallery</string>
     <string name="back">Back</string>
     <string name="share_photo">Share media</string>
+    <string name="share_media_error">Could not share this media. Check file access and try again.</string>
+    <string name="select_media">Select media</string>
+    <string name="clear_selection">Clear selection</string>
+    <string name="selected_media_count">Selected: %1$d</string>
+    <plurals name="move_selected_to_trash_confirmation">
+        <item quantity="one">Move %1$d item to the trash? You can restore it later from the Trash tab.</item>
+        <item quantity="other">Move %1$d items to the trash? You can restore them later from the Trash tab.</item>
+    </plurals>
+    <plurals name="delete_selected_permanently_confirmation">
+        <item quantity="one">Permanently delete %1$d item? This cannot be undone.</item>
+        <item quantity="other">Permanently delete %1$d items? This cannot be undone.</item>
+    </plurals>
     <string name="photo_unavailable">This media is no longer available.</string>
     <string name="video">Video</string>
     <string name="play_video">Play</string>
@@ -79,6 +92,36 @@
     <string name="no_tagged_media">No available media with this tag</string>
     <string name="choose_another_tag">Choose another tag or check media access.</string>
     <string name="tag_backups">Database backups</string>
+    <string name="settings">Settings</string>
+    <string name="settings_tags_description">Create or delete tags used to organize your media.</string>
+    <string name="no_tags">No tags yet.</string>
+
+    <string name="search_by_filename">Search by filename</string>
+    <string name="clear_search">Clear search</string>
+    <string name="search_prompt_title">Find photos and videos</string>
+    <string name="search_prompt_message">Enter all or part of a filename.</string>
+    <string name="searching_media">Searching media…</string>
+    <string name="no_search_results">No matching media</string>
+    <string name="try_another_filename">Try a different name or check media access.</string>
+
+    <string name="folders">Folders</string>
+    <string name="sort_and_filter">Sort and filter</string>
+    <string name="sort_by">Sort by</string>
+    <string name="sort_date">Date taken</string>
+    <string name="sort_name">Name</string>
+    <string name="sort_size">File size</string>
+    <string name="sort_count">Item count</string>
+    <string name="reverse_order">Reverse order</string>
+    <string name="filter_by_date">Filter by date</string>
+    <string name="date_filter_selected">Date: %1$s</string>
+    <string name="clear_dates">Clear date</string>
+    <string name="filter_media_type">Media type</string>
+    <string name="photos_only">Photos only</string>
+    <string name="videos_only">Videos only</string>
+    <string name="apply_filters">Apply</string>
+    <string name="no_filtered_media">No media matches these filters</string>
+    <string name="change_media_filters">Try another date or media type.</string>
+    <string name="reset_media_filters">Reset filters</string>
 
     <plurals name="media_count">
         <item quantity="one">%1$d item</item>

@@ -1,25 +1,25 @@
 package cum.nkds.naar.ui.screens
 
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
-import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
-import androidx.compose.foundation.lazy.staggeredgrid.itemsIndexed
-import androidx.compose.foundation.lazy.staggeredgrid.rememberLazyStaggeredGridState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
@@ -27,34 +27,71 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import cum.nkds.naar.NaarApplication
 import cum.nkds.naar.R
 import cum.nkds.naar.data.GalleryMedia
+import cum.nkds.naar.data.GalleryPreferences
+import cum.nkds.naar.ui.browse.MediaBrowseState
+import cum.nkds.naar.ui.browse.MediaSelectionActions
+import cum.nkds.naar.ui.browse.MediaSelectionState
+import cum.nkds.naar.ui.browse.rememberMediaSelectionState
+import cum.nkds.naar.ui.browse.rememberBrowseMedia
+import cum.nkds.naar.ui.browse.rememberMediaBrowseState
+import cum.nkds.naar.ui.components.BrowseIconButton
 import cum.nkds.naar.ui.components.GalleryGlyph
 import cum.nkds.naar.ui.components.GridScrollbar
-import cum.nkds.naar.ui.components.MediaThumbnail
+import cum.nkds.naar.ui.components.MasonryMediaGrid
+import cum.nkds.naar.ui.components.SelectableMediaTopBar
+import cum.nkds.naar.ui.components.rememberBrowseScrollBehavior
+import cum.nkds.naar.ui.components.rememberMasonryGridState
 import cum.nkds.naar.ui.gallery.GalleryUiState
 
 @Composable
 fun GalleryScreen(
     uiState: GalleryUiState,
     onRequestPermission: () -> Unit,
-    onMediaClick: (Int) -> Unit,
-    onManageTags: () -> Unit = {},
+    onMediaClick: (List<GalleryMedia>, Int) -> Unit,
+    onSettings: () -> Unit = {},
     onSelectTag: (String?) -> Unit = {},
-    onBackups: (() -> Unit)? = null,
+    browseState: MediaBrowseState = rememberMediaBrowseState(),
+    selectionActions: MediaSelectionActions = MediaSelectionActions(),
 ) {
-    Column(modifier = Modifier.fillMaxSize()) {
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-            TextButton(onClick = onManageTags) { Text(stringResource(R.string.tags)) }
-            if (onBackups != null) TextButton(onClick = onBackups) { Text(stringResource(R.string.tag_backups)) }
-        }
+    val visibleMedia by rememberBrowseMedia(uiState.visibleMedia, browseState.options)
+    val selection = rememberMediaSelectionState(
+        if (uiState.hasPermission) visibleMedia else emptyList(), browseState.options, uiState.selectedTagId,
+    )
+    val scrollBehavior = rememberBrowseScrollBehavior()
+    Column(modifier = Modifier.fillMaxSize().nestedScroll(scrollBehavior.nestedScrollConnection)) {
+        SelectableMediaTopBar(
+            title = stringResource(R.string.app_name),
+            state = browseState,
+            enabled = uiState.hasPermission,
+            scrollBehavior = scrollBehavior,
+            selection = selection,
+            media = visibleMedia,
+            uiState = uiState,
+            selectionActions = selectionActions,
+            actions = {
+                BrowseIconButton(stringResource(R.string.settings), onSettings) { color ->
+                    Icon(Icons.Rounded.Settings, contentDescription = null, tint = color)
+                }
+            },
+        )
         if (uiState.tags.isNotEmpty()) {
             LazyRow(contentPadding = PaddingValues(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 item { FilterChip(selected = uiState.selectedTagId == null, onClick = { onSelectTag(null) }, label = { Text(stringResource(R.string.all_media)) }) }
@@ -67,33 +104,37 @@ fun GalleryScreen(
             Box(modifier = Modifier.weight(1f)) { MediaPermissionContent(onRequestPermission) }
         } else {
             Column(modifier = Modifier.fillMaxWidth().weight(1f)) {
-        if (uiState.canRequestMoreMedia) {
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Text(
-                    text = stringResource(R.string.limited_media_access),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.weight(1f),
-                )
-                TextButton(onClick = onRequestPermission) {
-                    Text(stringResource(R.string.manage_media_access))
+                if (uiState.canRequestMoreMedia) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Text(
+                            text = stringResource(R.string.limited_media_access),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.weight(1f),
+                        )
+                        TextButton(onClick = onRequestPermission) {
+                            Text(stringResource(R.string.manage_media_access))
+                        }
+                    }
                 }
-            }
-        }
-        when {
-            uiState.isLoading && uiState.media.isEmpty() -> GalleryLoadingContent()
-            uiState.hasError -> GalleryMessage(stringResource(R.string.gallery_load_error))
-            uiState.visibleMedia.isEmpty() -> EmptyGalleryContent(
-                title = stringResource(if (uiState.selectedTagId == null) R.string.empty_gallery_title else R.string.no_tagged_media),
-                message = stringResource(if (uiState.selectedTagId == null) R.string.empty_gallery_message else R.string.choose_another_tag),
-            )
-
-            else -> MediaGrid(media = uiState.visibleMedia, onMediaClick = onMediaClick)
-        }
+                val media = visibleMedia
+                when {
+                    uiState.isLoading && uiState.media.isEmpty() -> GalleryLoadingContent()
+                    uiState.hasError -> GalleryMessage(stringResource(R.string.gallery_load_error))
+                    uiState.visibleMedia.isEmpty() -> EmptyGalleryContent(
+                        title = stringResource(if (uiState.selectedTagId == null) R.string.empty_gallery_title else R.string.no_tagged_media),
+                        message = stringResource(if (uiState.selectedTagId == null) R.string.empty_gallery_message else R.string.choose_another_tag),
+                    )
+                    media == null -> GalleryLoadingContent()
+                    media.isEmpty() -> EmptyFilteredMediaContent(browseState)
+                    else -> key(browseState.options, uiState.selectedTagId) {
+                        MediaGrid(media = media, selection = selection) { index -> onMediaClick(media, index) }
+                    }
+                }
             }
         }
     }
@@ -103,34 +144,50 @@ fun GalleryScreen(
 fun MediaGrid(
     media: List<GalleryMedia>,
     modifier: Modifier = Modifier,
+    preferences: GalleryPreferences = (LocalContext.current.applicationContext as NaarApplication).galleryPreferences,
+    selection: MediaSelectionState? = null,
     onMediaClick: (Int) -> Unit,
 ) {
-    val gridState = rememberLazyStaggeredGridState()
-    Box(modifier = modifier.fillMaxSize()) {
-        LazyVerticalStaggeredGrid(
-            columns = StaggeredGridCells.Adaptive(minSize = 156.dp),
+    val gridState = rememberMasonryGridState()
+    val columns by preferences.gridColumns.collectAsStateWithLifecycle()
+    val haptics = LocalHapticFeedback.current
+    Box(
+        modifier = modifier.fillMaxSize().pointerInput(gridState, preferences, haptics) {
+            awaitEachGesture {
+                awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                var pinching = false
+                var zoom = 1f
+                do {
+                    // Claim multi-touch before thumbnail clicks and single-finger scrolling.
+                    val event = awaitPointerEvent(PointerEventPass.Initial)
+                    if (event.changes.count { it.pressed } > 1) {
+                        pinching = true
+                        zoom *= event.calculateZoom()
+                        val currentColumns = preferences.gridColumns.value
+                        val nextColumns = when {
+                            zoom <= 0.8f -> (currentColumns + 1).coerceAtMost(4)
+                            zoom >= 1.25f -> (currentColumns - 1).coerceAtLeast(2)
+                            else -> currentColumns
+                        }
+                        if (nextColumns != currentColumns) {
+                            preferences.setGridColumns(nextColumns)
+                            haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                        }
+                        if (zoom <= 0.8f || zoom >= 1.25f) zoom = 1f
+                    }
+                    if (pinching) event.changes.forEach { it.consume() }
+                } while (event.changes.any { it.pressed })
+            }
+        },
+    ) {
+        MasonryMediaGrid(
+            media = media,
+            columns = columns,
             state = gridState,
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(12.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalItemSpacing = 8.dp,
-        ) {
-            itemsIndexed(media, key = { _, item -> item.key }) { index, item ->
-                val aspectRatio = if (item.width > 0 && item.height > 0) {
-                    (item.width.toFloat() / item.height).coerceIn(0.5f, 2f)
-                } else {
-                    1f
-                }
-                MediaThumbnail(
-                    media = item,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .aspectRatio(aspectRatio)
-                        .clip(RoundedCornerShape(16.dp))
-                        .clickable { onMediaClick(index) },
-                )
-            }
-        }
+            selection = selection,
+            onMediaClick = onMediaClick,
+        )
         GridScrollbar(state = gridState)
     }
 }
@@ -174,7 +231,7 @@ fun MediaPermissionContent(onRequestPermission: () -> Unit) {
 }
 
 @Composable
-fun EmptyGalleryContent(title: String, message: String) {
+fun EmptyGalleryContent(title: String, message: String, onResetFilters: (() -> Unit)? = null) {
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -200,7 +257,21 @@ fun EmptyGalleryContent(title: String, message: String) {
             textAlign = TextAlign.Center,
             modifier = Modifier.padding(top = 8.dp),
         )
+        if (onResetFilters != null) {
+            TextButton(onClick = onResetFilters, modifier = Modifier.padding(top = 12.dp)) {
+                Text(stringResource(R.string.reset_media_filters))
+            }
+        }
     }
+}
+
+@Composable
+internal fun EmptyFilteredMediaContent(state: MediaBrowseState) {
+    EmptyGalleryContent(
+        title = stringResource(R.string.no_filtered_media),
+        message = stringResource(R.string.change_media_filters),
+        onResetFilters = { state.options = state.options.clearFilters() },
+    )
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)

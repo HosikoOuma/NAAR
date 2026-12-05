@@ -64,6 +64,26 @@ fun FolderGlyph(color: Color, modifier: Modifier = Modifier) {
 }
 
 @androidx.compose.runtime.Composable
+fun SearchGlyph(color: Color, modifier: Modifier = Modifier) {
+    Canvas(modifier = modifier) {
+        val strokeWidth = size.minDimension * 0.075f
+        drawCircle(
+            color = color,
+            radius = size.minDimension * 0.29f,
+            center = Offset(size.width * 0.43f, size.height * 0.43f),
+            style = Stroke(width = strokeWidth),
+        )
+        drawLine(
+            color = color,
+            start = Offset(size.width * 0.64f, size.height * 0.64f),
+            end = Offset(size.width * 0.86f, size.height * 0.86f),
+            strokeWidth = strokeWidth,
+            cap = StrokeCap.Round,
+        )
+    }
+}
+
+@androidx.compose.runtime.Composable
 fun TrashGlyph(color: Color, modifier: Modifier = Modifier) {
     Canvas(modifier = modifier) {
         val strokeWidth = size.minDimension * 0.075f

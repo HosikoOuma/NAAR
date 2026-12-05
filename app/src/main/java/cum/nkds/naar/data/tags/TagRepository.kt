@@ -40,29 +40,38 @@ class TagRepository(val database: TagDatabase) {
         }
     }
 
-    suspend fun setTag(media: IndexedMedia, index: MediaIndex, tagId: String, assigned: Boolean) = withContext(Dispatchers.IO) {
+    suspend fun setTag(media: IndexedMedia, index: MediaIndex, tagId: String, assigned: Boolean) =
+        setTags(listOf(media), index, tagId, assigned)
+
+    suspend fun setTags(media: List<IndexedMedia>, index: MediaIndex, tagId: String, assigned: Boolean) = withContext(Dispatchers.IO) {
         database.withTransaction {
             require(dao.tags().any { it.id == tagId }) { "This tag no longer exists." }
-            val currentMedia = index.mediaForKey(media.key) ?: media
-            require(currentMedia.location != null) { "This media has no reliable storage location yet. Refresh the gallery and try again." }
-            val location = requireNotNull(currentMedia.location)
-            val candidates = LinkedHashMap<String, MediaReference>()
-            dao.referencesAt(location.volume, location.folder, location.name).forEach { candidates[it.id] = it }
-            currentMedia.identity?.let { identity ->
-                dao.referencesByIdentity(
-                    identity.volume, identity.type, identity.id, identity.version, identity.generationAdded,
-                ).forEach { candidates[it.id] = it }
+            media.distinctBy { it.key }.forEach { item ->
+                currentCoroutineContext().ensureActive()
+                setTagAssignment(index.mediaForKey(item.key) ?: item, index, tagId, assigned)
             }
-            val references = candidates.values.filter { index.match(it)?.key == currentMedia.key }
-            if (assigned) {
-                val reference = references.firstOrNull() ?: MediaReference(
-                    displayName = location.name,
-                ).boundTo(currentMedia).also { dao.insertMedia(listOf(it)) }
-                dao.insertAssignments(listOf(MediaTag(reference.id, tagId)))
-            } else {
-                // Several historical paths may now resolve to one file. Remove from all.
-                references.forEach { dao.removeAssignment(it.id, tagId) }
-            }
+        }
+    }
+
+    private suspend fun setTagAssignment(currentMedia: IndexedMedia, index: MediaIndex, tagId: String, assigned: Boolean) {
+        require(currentMedia.location != null) { "This media has no reliable storage location yet. Refresh the gallery and try again." }
+        val location = requireNotNull(currentMedia.location)
+        val candidates = LinkedHashMap<String, MediaReference>()
+        dao.referencesAt(location.volume, location.folder, location.name).forEach { candidates[it.id] = it }
+        currentMedia.identity?.let { identity ->
+            dao.referencesByIdentity(
+                identity.volume, identity.type, identity.id, identity.version, identity.generationAdded,
+            ).forEach { candidates[it.id] = it }
+        }
+        val references = candidates.values.filter { index.match(it)?.key == currentMedia.key }
+        if (assigned) {
+            val reference = references.firstOrNull() ?: MediaReference(
+                displayName = location.name,
+            ).boundTo(currentMedia).also { dao.insertMedia(listOf(it)) }
+            dao.insertAssignments(listOf(MediaTag(reference.id, tagId)))
+        } else {
+            // Several historical paths may now resolve to one file. Remove from all.
+            references.forEach { dao.removeAssignment(it.id, tagId) }
         }
     }
 

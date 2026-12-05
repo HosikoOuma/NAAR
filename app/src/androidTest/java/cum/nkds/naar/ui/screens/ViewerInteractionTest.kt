@@ -48,7 +48,8 @@ class ViewerInteractionTest {
             id = id,
             uri = Uri.fromFile(file),
             displayName = file.name,
-            dateTaken = 1_700_000_000_000L,
+            // Keep gallery's newest-first ordering aligned with this fixture's ascending IDs.
+            dateTaken = 1_700_000_000_000L - id,
             width = 32,
             height = 48,
             albumName = "Tests",

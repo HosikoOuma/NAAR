@@ -87,4 +87,35 @@ class TagDatabaseTest {
             context.deleteDatabase(name)
         }
     }
+
+    @Test fun batchTaggingUpdatesAllMediaAndRollsBackIfAnyTargetIsInvalid() = runBlocking {
+        val db = Room.inMemoryDatabaseBuilder(context, TagDatabase::class.java).build()
+        try {
+            val tag = Tag(name = "Batch", displayOrder = 0)
+            db.tags().insertTags(listOf(tag))
+            val targets = (1L..3L).map { id ->
+                IndexedMedia(
+                    key = "media-$id", location = MediaLocation("external_primary", "Tests/", "$id.jpg"),
+                    type = "image", storeId = id, storeVersion = "test", generationAdded = id,
+                    sizeBytes = 100, mimeType = "image/jpeg",
+                )
+            }
+            val index = MediaIndex(targets)
+            val repository = TagRepository(db)
+            repository.setTags(targets + targets.first(), index, tag.id, true)
+            assertEquals(3, repository.snapshot().assignments.size)
+            repository.setTags(targets.take(2), index, tag.id, false)
+            assertEquals(1, repository.snapshot().assignments.size)
+            val before = repository.snapshot()
+            val invalid = targets[1].copy(key = "invalid", location = null)
+            try {
+                repository.setTags(listOf(targets[0], invalid), index, tag.id, true)
+                fail("Expected an invalid storage location to reject the whole batch")
+            } catch (_: IllegalArgumentException) {
+                assertEquals(before, repository.snapshot())
+            }
+        } finally {
+            db.close()
+        }
+    }
 }

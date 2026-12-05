@@ -39,7 +39,7 @@ class TrashScreenTest {
                 TrashScreen(
                     uiState = GalleryUiState(hasPermission = true, trashedMedia = listOf(media)),
                     onRequestPermission = {},
-                    onMediaClick = { openedIndex = it },
+                    onMediaClick = { _, index -> openedIndex = index },
                 )
             }
         }

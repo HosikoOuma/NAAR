@@ -7,25 +7,47 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import cum.nkds.naar.R
+import cum.nkds.naar.data.GalleryMedia
+import cum.nkds.naar.ui.browse.MediaBrowseState
+import cum.nkds.naar.ui.browse.MediaSelectionActions
+import cum.nkds.naar.ui.browse.rememberMediaSelectionState
+import cum.nkds.naar.ui.browse.rememberBrowseMedia
+import cum.nkds.naar.ui.browse.rememberMediaBrowseState
+import cum.nkds.naar.ui.components.SelectableMediaTopBar
+import cum.nkds.naar.ui.components.rememberBrowseScrollBehavior
 import cum.nkds.naar.ui.gallery.GalleryUiState
 
 @Composable
 fun TrashScreen(
     uiState: GalleryUiState,
     onRequestPermission: () -> Unit,
-    onMediaClick: (Int) -> Unit,
+    onMediaClick: (List<GalleryMedia>, Int) -> Unit,
+    browseState: MediaBrowseState = rememberMediaBrowseState(),
+    selectionActions: MediaSelectionActions = MediaSelectionActions(),
 ) {
-    val trash = uiState.trashedMedia
-
-    Column(modifier = Modifier.fillMaxSize()) {
-        Text(
-            text = stringResource(R.string.tab_trash),
-            style = MaterialTheme.typography.headlineSmall,
-            modifier = Modifier.padding(start = 16.dp, top = 12.dp, end = 16.dp),
+    val visibleMedia by rememberBrowseMedia(uiState.trashedMedia, browseState.options)
+    val selection = rememberMediaSelectionState(
+        if (uiState.hasPermission) visibleMedia else emptyList(), browseState.options,
+    )
+    val scrollBehavior = rememberBrowseScrollBehavior()
+    Column(modifier = Modifier.fillMaxSize().nestedScroll(scrollBehavior.nestedScrollConnection)) {
+        SelectableMediaTopBar(
+            title = stringResource(R.string.tab_trash),
+            state = browseState,
+            enabled = uiState.hasPermission,
+            scrollBehavior = scrollBehavior,
+            selection = selection,
+            media = visibleMedia,
+            uiState = uiState,
+            selectionActions = selectionActions,
+            permanentlyDelete = true,
         )
         Text(
             text = stringResource(R.string.trash_description),
@@ -33,27 +55,21 @@ fun TrashScreen(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(start = 16.dp, top = 4.dp, end = 16.dp, bottom = 8.dp),
         )
-        if (!uiState.hasPermission) {
-            Box(modifier = Modifier.weight(1f)) { MediaPermissionContent(onRequestPermission) }
-        } else {
+        Box(modifier = Modifier.weight(1f)) {
+            val trash = visibleMedia
             when {
-                uiState.isLoadingTrash && trash.isEmpty() -> Box(modifier = Modifier.weight(1f)) {
-                    GalleryLoadingContent()
-                }
-                uiState.hasTrashError -> Box(modifier = Modifier.weight(1f)) {
-                    GalleryMessage(stringResource(R.string.trash_load_error))
-                }
-                trash.isEmpty() -> Box(modifier = Modifier.weight(1f)) {
-                    EmptyGalleryContent(
-                        title = stringResource(R.string.empty_trash_title),
-                        message = stringResource(R.string.empty_trash_message),
-                    )
-                }
-                else -> MediaGrid(
-                    media = trash,
-                    modifier = Modifier.weight(1f),
-                    onMediaClick = onMediaClick,
+                !uiState.hasPermission -> MediaPermissionContent(onRequestPermission)
+                uiState.isLoadingTrash && uiState.trashedMedia.isEmpty() -> GalleryLoadingContent()
+                uiState.hasTrashError -> GalleryMessage(stringResource(R.string.trash_load_error))
+                uiState.trashedMedia.isEmpty() -> EmptyGalleryContent(
+                    title = stringResource(R.string.empty_trash_title),
+                    message = stringResource(R.string.empty_trash_message),
                 )
+                trash == null -> GalleryLoadingContent()
+                trash.isEmpty() -> EmptyFilteredMediaContent(browseState)
+                else -> key(browseState.options) {
+                    MediaGrid(media = trash, selection = selection) { index -> onMediaClick(trash, index) }
+                }
             }
         }
     }

@@ -19,9 +19,12 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -29,9 +32,14 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import cum.nkds.naar.R
 import cum.nkds.naar.data.MediaAlbum
+import cum.nkds.naar.ui.browse.MediaBrowseState
+import cum.nkds.naar.ui.browse.rememberBrowseAlbums
+import cum.nkds.naar.ui.browse.rememberMediaBrowseState
 import cum.nkds.naar.ui.components.FolderGlyph
 import cum.nkds.naar.ui.components.GridScrollbar
 import cum.nkds.naar.ui.components.MediaThumbnail
+import cum.nkds.naar.ui.components.MediaBrowseTopBar
+import cum.nkds.naar.ui.components.rememberBrowseScrollBehavior
 import cum.nkds.naar.ui.gallery.GalleryUiState
 
 @Composable
@@ -39,33 +47,49 @@ fun AlbumsScreen(
     uiState: GalleryUiState,
     onRequestPermission: () -> Unit,
     onAlbumClick: (MediaAlbum) -> Unit,
+    browseState: MediaBrowseState = rememberMediaBrowseState(),
 ) {
-    when {
-        !uiState.hasPermission -> MediaPermissionContent(onRequestPermission)
-        uiState.isLoading && uiState.media.isEmpty() -> GalleryLoadingContent()
-        uiState.isLoadingAlbums -> GalleryLoadingContent()
-        uiState.hasError -> GalleryMessage(stringResource(R.string.gallery_load_error))
-        uiState.albums.isEmpty() -> EmptyGalleryContent(
-            title = stringResource(R.string.empty_albums_title),
-            message = stringResource(R.string.empty_albums_message),
+    val visibleAlbums by rememberBrowseAlbums(uiState.albums, browseState.options)
+    val scrollBehavior = rememberBrowseScrollBehavior()
+    Column(modifier = Modifier.fillMaxSize().nestedScroll(scrollBehavior.nestedScrollConnection)) {
+        MediaBrowseTopBar(
+            title = stringResource(R.string.folders),
+            state = browseState,
+            enabled = uiState.hasPermission,
+            scrollBehavior = scrollBehavior,
+            albums = true,
         )
-
-        else -> {
-            val gridState = rememberLazyGridState()
-            Box(modifier = Modifier.fillMaxSize()) {
-                LazyVerticalGrid(
-                    columns = GridCells.Adaptive(minSize = 156.dp),
-                    state = gridState,
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(20.dp),
-                ) {
-                    items(uiState.albums, key = MediaAlbum::id) { album ->
-                        AlbumCard(album = album, onClick = { onAlbumClick(album) })
+        Box(modifier = Modifier.weight(1f)) {
+            val albums = visibleAlbums
+            when {
+                !uiState.hasPermission -> MediaPermissionContent(onRequestPermission)
+                uiState.isLoading && uiState.media.isEmpty() -> GalleryLoadingContent()
+                uiState.isLoadingAlbums -> GalleryLoadingContent()
+                uiState.hasError -> GalleryMessage(stringResource(R.string.gallery_load_error))
+                uiState.albums.isEmpty() -> EmptyGalleryContent(
+                    title = stringResource(R.string.empty_albums_title),
+                    message = stringResource(R.string.empty_albums_message),
+                )
+                albums == null -> GalleryLoadingContent()
+                albums.isEmpty() -> EmptyFilteredMediaContent(browseState)
+                else -> key(browseState.options) {
+                    val gridState = rememberLazyGridState()
+                    Box(modifier = Modifier.fillMaxSize()) {
+                        LazyVerticalGrid(
+                            columns = GridCells.Adaptive(minSize = 156.dp),
+                            state = gridState,
+                            modifier = Modifier.fillMaxSize(),
+                            contentPadding = PaddingValues(16.dp),
+                            horizontalArrangement = Arrangement.spacedBy(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(20.dp),
+                        ) {
+                            items(albums, key = MediaAlbum::id) { album ->
+                                AlbumCard(album = album, onClick = { onAlbumClick(album) })
+                            }
+                        }
+                        GridScrollbar(state = gridState)
                     }
                 }
-                GridScrollbar(state = gridState)
             }
         }
     }

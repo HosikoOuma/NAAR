@@ -20,6 +20,7 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -40,6 +41,7 @@ import cum.nkds.naar.R
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.launch
 
 @Composable
 fun BoxScope.GridScrollbar(state: LazyGridState, modifier: Modifier = Modifier) {
@@ -49,6 +51,14 @@ fun BoxScope.GridScrollbar(state: LazyGridState, modifier: Modifier = Modifier) 
 @Composable
 fun BoxScope.GridScrollbar(state: LazyStaggeredGridState, modifier: Modifier = Modifier) {
     Scrollbar(state = state, modifier = modifier, onScrollToFraction = state::scrollToFraction)
+}
+
+@Composable
+internal fun BoxScope.GridScrollbar(state: MasonryGridState, modifier: Modifier = Modifier) {
+    val scope = rememberCoroutineScope()
+    Scrollbar(state = state, modifier = modifier) { fraction ->
+        scope.launch { state.scrollToFraction(fraction) }
+    }
 }
 
 @Composable
@@ -121,6 +131,7 @@ private fun BoxScope.Scrollbar(
                         do {
                             val event = awaitPointerEvent()
                             val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                            if (change.isConsumed) break
                             if (change.pressed) scroll(change.position.y)
                             change.consume()
                         } while (event.changes.any { it.id == down.id && it.pressed })

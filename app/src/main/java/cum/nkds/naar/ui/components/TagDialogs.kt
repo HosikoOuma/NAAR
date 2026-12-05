@@ -11,7 +11,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Checkbox
+import androidx.compose.material3.TriStateCheckbox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -28,6 +28,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.state.ToggleableState
 import cum.nkds.naar.R
 import cum.nkds.naar.data.tags.Tag
 
@@ -39,6 +40,7 @@ fun TagDialog(
     assigned: Set<String>? = null,
     onSetTag: (String, Boolean) -> Unit = { _, _ -> },
     onDelete: ((String) -> Unit)? = null,
+    partiallyAssigned: Set<String> = emptySet(),
 ) {
     var name by remember { mutableStateOf("") }
     var pendingDeleteId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -55,7 +57,14 @@ fun TagDialog(
                             ),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            if (assigned != null) Checkbox(checked = tag.id in assigned, onCheckedChange = { onSetTag(tag.id, it) })
+                            if (assigned != null) TriStateCheckbox(
+                                state = when (tag.id) {
+                                    in assigned -> ToggleableState.On
+                                    in partiallyAssigned -> ToggleableState.Indeterminate
+                                    else -> ToggleableState.Off
+                                },
+                                onClick = { onSetTag(tag.id, tag.id !in assigned) },
+                            )
                             Text(tag.name, modifier = Modifier.weight(1f))
                             if (onDelete != null) {
                                 IconButton(onClick = { pendingDeleteId = tag.id }) {

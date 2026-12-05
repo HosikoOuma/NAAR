@@ -87,7 +87,7 @@ class ViewerHdrTest {
         }
         return GalleryMedia(
             id = if (hdr) 1 else 2, uri = Uri.fromFile(file), displayName = file.name,
-            dateTaken = 1, width = 64, height = 96, albumName = "Tests", albumId = "tests",
+            dateTaken = if (hdr) 2 else 1, width = 64, height = 96, albumName = "Tests", albumId = "tests",
             type = MediaType.Image, mimeType = "image/jpeg",
         )
     }
