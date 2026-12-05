@@ -6,11 +6,13 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ScrollIndicatorState
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.ScrollableState
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.LazyGridState
+import androidx.compose.foundation.lazy.staggeredgrid.LazyStaggeredGridState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -41,6 +43,20 @@ import kotlinx.coroutines.flow.collectLatest
 
 @Composable
 fun BoxScope.GridScrollbar(state: LazyGridState, modifier: Modifier = Modifier) {
+    Scrollbar(state = state, modifier = modifier, onScrollToFraction = state::scrollToFraction)
+}
+
+@Composable
+fun BoxScope.GridScrollbar(state: LazyStaggeredGridState, modifier: Modifier = Modifier) {
+    Scrollbar(state = state, modifier = modifier, onScrollToFraction = state::scrollToFraction)
+}
+
+@Composable
+private fun BoxScope.Scrollbar(
+    state: ScrollableState,
+    modifier: Modifier,
+    onScrollToFraction: (Float) -> Unit,
+) {
     val indicator = state.scrollIndicatorState ?: return
     val contentSize = indicator.contentSize.toFloat()
     val viewportSize = indicator.viewportSize.toFloat()
@@ -75,7 +91,7 @@ fun BoxScope.GridScrollbar(state: LazyGridState, modifier: Modifier = Modifier) 
                 contentDescription = label
                 progressBarRangeInfo = ProgressBarRangeInfo(indicator.scrollFraction(), 0f..1f)
                 setProgress { target ->
-                    state.scrollToFraction(target)
+                    onScrollToFraction(target)
                     true
                 }
             }
@@ -98,7 +114,7 @@ fun BoxScope.GridScrollbar(state: LazyGridState, modifier: Modifier = Modifier) 
                         thumbHeight / 2f
                     }
                     fun scroll(y: Float) {
-                        if (travel > 0f) state.scrollToFraction((y - grabOffset) / travel)
+                        if (travel > 0f) onScrollToFraction((y - grabOffset) / travel)
                     }
                     try {
                         scroll(down.position.y)
@@ -147,5 +163,32 @@ private fun LazyGridState.scrollToFraction(fraction: Float) {
     requestScrollToItem(
         index = (row * layout.maxSpan).coerceIn(0, layout.totalItemsCount - 1),
         scrollOffset = (offset - row * rowHeight).roundToInt(),
+    )
+}
+
+private fun LazyStaggeredGridState.scrollToFraction(fraction: Float) {
+    val layout = layoutInfo
+    val visibleItems = layout.visibleItemsInfo
+    if (visibleItems.isEmpty() || layout.totalItemsCount == 0) return
+    val target = fraction.coerceIn(0f, 1f)
+    if (target == 0f || target == 1f) {
+        // Another column can extend below the last item; let the layout clamp to its end.
+        requestScrollToItem(
+            index = if (target == 0f) 0 else layout.totalItemsCount - 1,
+            scrollOffset = if (target == 0f) 0 else layout.viewportSize.height,
+        )
+        return
+    }
+
+    // Match the indicator's size estimate; staggered columns have no fixed row height.
+    val averageItemSize = visibleItems.sumOf { it.size.height } / visibleItems.size + layout.mainAxisItemSpacing
+    val laneCount = visibleItems.maxOf { it.lane } + 1
+    if (averageItemSize <= 0 || laneCount <= 0) return
+    val maxOffset = ((scrollIndicatorState?.contentSize ?: 0) - layout.viewportSize.height).coerceAtLeast(0)
+    val offset = target * maxOffset
+    val index = (offset * laneCount / averageItemSize).toInt().coerceIn(0, layout.totalItemsCount - 1)
+    requestScrollToItem(
+        index = index,
+        scrollOffset = (offset - index.toFloat() * averageItemSize / laneCount).roundToInt(),
     )
 }

@@ -8,7 +8,7 @@ NAAR is a small Android photo and video gallery built with Jetpack Compose and M
 - Architecture: MVVM, StateFlow, and Compose Navigation
 - Language: English
 
-The gallery shows on-device photos and videos together, including video thumbnails and durations, and groups them into albums. The scrollbar appears over the grid while scrolling and fades out after a short pause, without reserving space or intercepting touches when hidden. Drag the scrollbar or tap its track while it is visible to move quickly through the gallery and albums.
+The gallery shows on-device photos and videos together, including video thumbnails and durations, and groups them into albums. Media in the gallery and inside albums uses a masonry grid: adaptive columns with thumbnail heights based on each file's aspect ratio, capped for very tall or wide images. The scrollbar appears over the grid while scrolling and fades out after a short pause, without reserving space or intercepting touches when hidden. Drag the scrollbar or tap its track while it is visible to move quickly through the gallery and albums.
 
 The swipeable viewer shows the media name at the top and supports pinch and double-tap zoom, panning, and sharing. Tap a photo or video once to hide the viewer controls and system bars; tap again to bring them back. Videos play with Media3, a wavy seek indicator, and grouped play/pause, repeat, and mute controls. Playback pauses when the app leaves the foreground or the viewer changes pages.
 
