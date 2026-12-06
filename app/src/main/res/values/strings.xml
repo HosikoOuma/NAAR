@@ -37,6 +37,8 @@
         <item quantity="other">Permanently delete %1$d items? This cannot be undone.</item>
     </plurals>
     <string name="photo_unavailable">This media is no longer available.</string>
+    <string name="external_media_error">Could not open this media. Return to the other app and grant access to a photo or video.</string>
+    <string name="external_media_skipped">Some files could not be opened. Only accessible photos and videos are shown.</string>
     <string name="video">Video</string>
     <string name="play_video">Play</string>
     <string name="pause_video">Pause</string>
@@ -50,6 +52,8 @@
     <string name="retry">Retry</string>
     <string name="gif">GIF</string>
     <string name="media_information">Media information</string>
+    <string name="set_as_wallpaper">Set as wallpaper</string>
+    <string name="set_wallpaper_error">Could not open the wallpaper editor. Check that the photo is accessible and a wallpaper app is available.</string>
     <string name="media_info_name">Name</string>
     <string name="media_info_type">File type</string>
     <string name="media_info_size">File size</string>

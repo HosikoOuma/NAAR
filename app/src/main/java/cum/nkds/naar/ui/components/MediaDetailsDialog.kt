@@ -10,6 +10,7 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -27,6 +28,7 @@ import cum.nkds.naar.data.ImageDisplayInfo
 import cum.nkds.naar.data.MediaDetails
 import cum.nkds.naar.data.MediaDetailsRepository
 import cum.nkds.naar.data.MediaDynamicRange
+import cum.nkds.naar.data.setPhotoAsWallpaper
 import java.text.DateFormat
 import java.text.NumberFormat
 import java.util.Date
@@ -46,7 +48,19 @@ fun MediaDetailsDialog(media: GalleryMedia, imageInfo: ImageDisplayInfo? = null,
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.media_information)) },
+        title = {
+            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                Text(stringResource(R.string.media_information))
+                if (!media.isVideo && !media.isTrashed) {
+                    FilledTonalButton(
+                        onClick = { if (setPhotoAsWallpaper(context, media)) onDismiss() },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text(stringResource(R.string.set_as_wallpaper))
+                    }
+                }
+            }
+        },
         text = {
             SelectionContainer {
                 Column(
@@ -60,7 +74,7 @@ fun MediaDetailsDialog(media: GalleryMedia, imageInfo: ImageDisplayInfo? = null,
                         stringResource(R.string.media_info_resolution),
                         if (details.width > 0 && details.height > 0) stringResource(R.string.media_info_pixels, details.width, details.height) else unknown,
                     )
-                    Detail(stringResource(R.string.media_info_date), dates.format(Date(media.dateTaken)))
+                    Detail(stringResource(R.string.media_info_date), media.dateTaken.takeIf { it > 0 }?.let { dates.format(Date(it)) } ?: unknown)
                     details.dateAdded?.let { Detail(stringResource(R.string.media_info_added), dates.format(Date(it))) }
                     details.dateModified?.let { Detail(stringResource(R.string.media_info_modified), dates.format(Date(it))) }
                     Detail(stringResource(R.string.media_info_location), location)

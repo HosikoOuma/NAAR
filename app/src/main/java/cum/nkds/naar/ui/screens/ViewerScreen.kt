@@ -1,7 +1,5 @@
 package cum.nkds.naar.ui.screens
 
-import android.content.Context
-import android.content.Intent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -55,6 +53,7 @@ import cum.nkds.naar.R
 import cum.nkds.naar.data.GalleryMedia
 import cum.nkds.naar.data.ImageDisplayInfo
 import cum.nkds.naar.data.mediaImageRequest
+import cum.nkds.naar.data.shareMedia
 import cum.nkds.naar.ui.components.MediaZoomState
 import cum.nkds.naar.ui.components.ViewerSystemBars
 import cum.nkds.naar.ui.components.rememberVideoPictureInPictureState
@@ -90,6 +89,8 @@ fun ViewerScreen(
     onDeleteTrashedMedia: (GalleryMedia) -> Unit = {},
     onMoveMedia: (GalleryMedia) -> Unit = {},
     onCopyMedia: (GalleryMedia) -> Unit = {},
+    allowMediaManagement: Boolean = true,
+    unavailableMessage: String? = null,
 ) {
     val initialPage = mediaIndex.coerceIn(0, (media.size - 1).coerceAtLeast(0))
     val pagerState = rememberPagerState(
@@ -232,7 +233,7 @@ fun ViewerScreen(
                 )
 
                 else -> Text(
-                    text = stringResource(R.string.photo_unavailable),
+                    text = unavailableMessage ?: stringResource(R.string.photo_unavailable),
                     color = Color.White,
                     style = MaterialTheme.typography.bodyLarge,
                 )
@@ -262,7 +263,7 @@ fun ViewerScreen(
                 },
                 actions = {
                     if (currentMedia != null) {
-                        if (currentMedia.isTrashed) {
+                        if (allowMediaManagement && currentMedia.isTrashed) {
                             BrowseIconButton(
                                 description = stringResource(R.string.restore),
                                 onClick = { onRestoreFromTrash(currentMedia) },
@@ -275,7 +276,7 @@ fun ViewerScreen(
                             ) {
                                 Icon(Icons.Rounded.Delete, contentDescription = null, tint = Color.White)
                             }
-                        } else {
+                        } else if (allowMediaManagement) {
                             BrowseIconButton(
                                 description = stringResource(R.string.tags),
                                 onClick = { showTags = true },
@@ -294,14 +295,14 @@ fun ViewerScreen(
                                 tint = Color.White,
                             )
                         }
-                        IconButton(onClick = { shareMedia(context, currentMedia) }) {
+                        IconButton(onClick = { shareMedia(context, listOf(currentMedia)) }) {
                             Icon(
                                 imageVector = Icons.Rounded.Share,
                                 contentDescription = stringResource(R.string.share_photo),
                                 tint = Color.White,
                             )
                         }
-                        if (!currentMedia.isTrashed) {
+                        if (allowMediaManagement && !currentMedia.isTrashed) {
                             MediaFileActionsMenu(
                                 onMove = { onMoveMedia(currentMedia) },
                                 onCopy = { onCopyMedia(currentMedia) },
@@ -328,8 +329,9 @@ private fun ViewerTitle(media: GalleryMedia?, index: Int, total: Int) {
         return
     }
     val formattedDate = remember(media.dateTaken) {
-        DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT)
-            .format(Date(media.dateTaken))
+        media.dateTaken.takeIf { it > 0 }?.let {
+            DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(it))
+        }
     }
 
     Column(
@@ -344,7 +346,7 @@ private fun ViewerTitle(media: GalleryMedia?, index: Int, total: Int) {
             overflow = TextOverflow.Ellipsis,
         )
         Text(
-            text = stringResource(
+            text = if (formattedDate == null) stringResource(R.string.photo_position, index + 1, total) else stringResource(
                 R.string.viewer_media_details,
                 stringResource(R.string.photo_position, index + 1, total),
                 formattedDate,
@@ -355,13 +357,4 @@ private fun ViewerTitle(media: GalleryMedia?, index: Int, total: Int) {
             overflow = TextOverflow.Ellipsis,
         )
     }
-}
-
-private fun shareMedia(context: Context, media: GalleryMedia) {
-    val intent = Intent(Intent.ACTION_SEND).apply {
-        type = media.mimeType
-        putExtra(Intent.EXTRA_STREAM, media.uri)
-        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-    }
-    context.startActivity(Intent.createChooser(intent, context.getString(R.string.share_photo)))
 }

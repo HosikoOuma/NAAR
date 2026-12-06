@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <activity
+            android:name="cum.nkds.naar.external.TestMediaCallerActivity"
+            android:exported="true" />
+        <provider
+            android:name="cum.nkds.naar.external.TestMediaProvider"
+            android:authorities="cum.nkds.naar.test.externalmedia"
+            android:exported="false"
+            android:grantUriPermissions="true" />
+    </application>
+</manifest>
