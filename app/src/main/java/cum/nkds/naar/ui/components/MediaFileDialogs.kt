@@ -12,16 +12,16 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.MoreVert
-import androidx.compose.material3.AlertDialog
+import cum.nkds.naar.ui.glass.LiquidAlertDialog as AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import cum.nkds.naar.ui.glass.LiquidIconButton as IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import cum.nkds.naar.ui.glass.LiquidTextButton as TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -46,10 +46,11 @@ internal fun MediaFileActionsMenu(
     onCopy: (() -> Unit)? = null,
     enabled: Boolean = true,
     tint: Color = MaterialTheme.colorScheme.onSurface,
+    surfaceColor: Color? = null,
     onSelectAll: (() -> Unit)? = null,
 ) {
     var expanded by remember { mutableStateOf(false) }
-    IconButton(onClick = { expanded = true }, enabled = enabled) {
+    IconButton(onClick = { expanded = true }, enabled = enabled, surfaceColor = surfaceColor) {
         Icon(Icons.Rounded.MoreVert, stringResource(R.string.media_file_actions), tint = tint)
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
             onSelectAll?.let { selectAll ->

@@ -17,7 +17,7 @@ import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.IconButton
+import cum.nkds.naar.ui.glass.LiquidIconButton as IconButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -46,6 +46,7 @@ import cum.nkds.naar.ui.components.rememberMediaBlurSettings
 import cum.nkds.naar.ui.components.MediaBrowseTopBar
 import cum.nkds.naar.ui.components.rememberBrowseScrollBehavior
 import cum.nkds.naar.ui.gallery.GalleryUiState
+import cum.nkds.naar.ui.glass.LocalBrowseBottomPadding
 
 @Composable
 fun AlbumsScreen(
@@ -95,7 +96,7 @@ fun AlbumsScreen(
                             columns = GridCells.Adaptive(minSize = 156.dp),
                             state = gridState,
                             modifier = Modifier.fillMaxSize(),
-                            contentPadding = PaddingValues(16.dp),
+                            contentPadding = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 16.dp + LocalBrowseBottomPadding.current),
                             horizontalArrangement = Arrangement.spacedBy(16.dp),
                             verticalArrangement = Arrangement.spacedBy(20.dp),
                         ) {

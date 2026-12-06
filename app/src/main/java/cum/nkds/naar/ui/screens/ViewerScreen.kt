@@ -19,15 +19,17 @@ import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.AlertDialog
+import cum.nkds.naar.ui.glass.LiquidAlertDialog as AlertDialog
+import cum.nkds.naar.ui.glass.LiquidTextButton as TextButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import cum.nkds.naar.ui.glass.LiquidIconButton as IconButton
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -64,6 +66,11 @@ import cum.nkds.naar.ui.components.TagDialog
 import cum.nkds.naar.ui.components.TagGlyph
 import cum.nkds.naar.ui.components.MediaFileActionsMenu
 import cum.nkds.naar.data.tags.Tag
+import cum.nkds.naar.ui.glass.LocalLiquidBackdrop
+import cum.nkds.naar.ui.glass.LocalLiquidScene
+import cum.nkds.naar.ui.glass.LocalViewerMediaBackdrop
+import com.kyant.backdrop.backdrops.layerBackdrop
+import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import java.text.DateFormat
 import java.util.Date
 
@@ -97,7 +104,9 @@ fun ViewerScreen(
         initialPage = initialPage,
         pageCount = { media.size },
     )
-    val currentIndex = pagerState.currentPage.coerceIn(0, (media.size - 1).coerceAtLeast(0))
+    // currentPage changes halfway through a drag, including one the user cancels.
+    // Keep the current player and zoom state alive until a page actually settles.
+    val currentIndex = pagerState.settledPage.coerceIn(0, (media.size - 1).coerceAtLeast(0))
     val currentMedia = media.getOrNull(currentIndex)
     val zoomState = remember(currentMedia?.key) { MediaZoomState() }
     val playbackStateHolder = rememberSaveableStateHolder()
@@ -113,6 +122,15 @@ fun ViewerScreen(
     val pictureInPicture = rememberVideoPictureInPictureState()
     val inPictureInPicture = pictureInPicture?.isActive == true
     val toggleControls = { controlsVisible = !controlsVisible }
+    val mediaBackdrop = rememberLayerBackdrop {
+        drawRect(Color.Black)
+        drawContent()
+    }
+    val screenBackground = MaterialTheme.colorScheme.surface
+    val sceneBackdrop = rememberLayerBackdrop {
+        drawRect(screenBackground)
+        drawContent()
+    }
 
     ViewerSystemBars(controlsVisible = controlsVisible && !inPictureInPicture, isActive = isCurrentDestination)
     val colorModeRedraw = rememberViewerColorMode(imageInfo = imageInfo, isActive = isCurrentDestination)
@@ -133,13 +151,13 @@ fun ViewerScreen(
             title = { Text(stringResource(R.string.move_to_trash)) },
             text = { Text(stringResource(R.string.move_to_trash_confirmation, currentMedia.displayName)) },
             confirmButton = {
-                androidx.compose.material3.TextButton(onClick = {
+                TextButton(onClick = {
                     showTrashConfirmation = false
                     onMoveToTrash(currentMedia)
                 }) { Text(stringResource(R.string.confirm_move_to_trash)) }
             },
             dismissButton = {
-                androidx.compose.material3.TextButton(onClick = { showTrashConfirmation = false }) {
+                TextButton(onClick = { showTrashConfirmation = false }) {
                     Text(stringResource(R.string.cancel))
                 }
             },
@@ -153,13 +171,13 @@ fun ViewerScreen(
                 Text(stringResource(R.string.delete_permanently_confirmation, currentMedia.displayName))
             },
             confirmButton = {
-                androidx.compose.material3.TextButton(onClick = {
+                TextButton(onClick = {
                     showPermanentDeleteConfirmation = false
                     onDeleteTrashedMedia(currentMedia)
                 }) { Text(stringResource(R.string.delete_permanently)) }
             },
             dismissButton = {
-                androidx.compose.material3.TextButton(onClick = { showPermanentDeleteConfirmation = false }) {
+                TextButton(onClick = { showPermanentDeleteConfirmation = false }) {
                     Text(stringResource(R.string.cancel))
                 }
             },
@@ -179,13 +197,18 @@ fun ViewerScreen(
         val targetPage = if (selectedIndex >= 0) selectedIndex else selectedMediaIndex.coerceIn(media.indices)
         pagerState.scrollToPage(targetPage)
 
-        snapshotFlow { pagerState.currentPage }.collect { page ->
+        snapshotFlow { pagerState.settledPage }.collect { page ->
             selectedMediaKey = media.getOrNull(page)?.key
             selectedMediaIndex = page
         }
     }
 
-    Box(modifier = Modifier.fillMaxSize().background(Color.Black)) {
+    CompositionLocalProvider(
+        LocalLiquidBackdrop provides mediaBackdrop,
+        LocalLiquidScene provides sceneBackdrop,
+        LocalViewerMediaBackdrop provides mediaBackdrop,
+    ) {
+    Box(modifier = Modifier.fillMaxSize().background(Color.Black).layerBackdrop(sceneBackdrop)) {
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             when {
                 media.isNotEmpty() -> HorizontalPager(
@@ -250,7 +273,7 @@ fun ViewerScreen(
                     Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.85f), Color.Transparent)),
                 ),
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
+                    IconButton(onClick = onBack, surfaceColor = Color.Transparent) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
                             contentDescription = stringResource(R.string.back),
@@ -288,14 +311,17 @@ fun ViewerScreen(
                                 Icon(Icons.Rounded.Delete, contentDescription = null, tint = Color.White)
                             }
                         }
-                        IconButton(onClick = { showDetails = true }) {
+                    IconButton(onClick = { showDetails = true }, surfaceColor = Color.Transparent) {
                             Icon(
                                 imageVector = Icons.Rounded.Info,
                                 contentDescription = stringResource(R.string.media_information),
                                 tint = Color.White,
                             )
                         }
-                        IconButton(onClick = { shareMedia(context, listOf(currentMedia)) }) {
+                        IconButton(
+                            onClick = { shareMedia(context, listOf(currentMedia)) },
+                            surfaceColor = Color.Transparent,
+                        ) {
                             Icon(
                                 imageVector = Icons.Rounded.Share,
                                 contentDescription = stringResource(R.string.share_photo),
@@ -307,6 +333,7 @@ fun ViewerScreen(
                                 onMove = { onMoveMedia(currentMedia) },
                                 onCopy = { onCopyMedia(currentMedia) },
                                 tint = Color.White,
+                                surfaceColor = Color.Transparent,
                             )
                         }
                     }
@@ -319,6 +346,7 @@ fun ViewerScreen(
                 ),
             )
         }
+    }
     }
 }
 

@@ -7,12 +7,9 @@ import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.foundation.background
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -22,24 +19,18 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material3.ButtonGroup
-import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.CircularWavyProgressIndicator
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilledIconButton
+import cum.nkds.naar.ui.glass.LiquidIconButton as FilledIconButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearWavyProgressIndicator
+import cum.nkds.naar.ui.glass.LiquidIconButton as IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
+import cum.nkds.naar.ui.glass.LiquidSlider as Slider
 import androidx.compose.material3.Text
-import androidx.compose.material3.ToggleButton
-import androidx.compose.material3.rememberSliderState
+import cum.nkds.naar.ui.glass.LiquidToggleButton as ToggleButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableLongStateOf
@@ -50,7 +41,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
@@ -76,6 +66,10 @@ import cum.nkds.naar.ui.components.MediaZoomState
 import cum.nkds.naar.ui.components.VideoPictureInPictureState
 import cum.nkds.naar.ui.components.ZoomableMedia
 import cum.nkds.naar.ui.components.formatMediaDuration
+import cum.nkds.naar.ui.glass.LiquidCapsule
+import cum.nkds.naar.ui.glass.LocalViewerMediaBackdrop
+import cum.nkds.naar.ui.glass.liquidGlass
+import com.kyant.backdrop.backdrops.layerBackdrop
 import kotlinx.coroutines.delay
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -93,16 +87,18 @@ internal fun VideoPage(
     pictureInPicture: VideoPictureInPictureState? = null,
 ) {
     val context = LocalContext.current
+    val mediaBackdrop = LocalViewerMediaBackdrop.current
+    val timeBubbleSurface = Color.White.copy(alpha = 0.24f)
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     var positionMs by rememberSaveable(media.key) { mutableLongStateOf(0L) }
     var wantsToPlay by rememberSaveable(media.key) { mutableStateOf(true) }
     var repeat by rememberSaveable(media.key) { mutableStateOf(false) }
     var muted by rememberSaveable(media.key) { mutableStateOf(false) }
     var durationMs by remember(media.key) { mutableLongStateOf(media.durationMs) }
-    var playing by remember { mutableStateOf(false) }
-    var buffering by remember { mutableStateOf(true) }
-    var hasError by remember { mutableStateOf(false) }
-    var seekable by remember { mutableStateOf(false) }
+    var playing by remember(media.key) { mutableStateOf(false) }
+    var buffering by remember(media.key) { mutableStateOf(true) }
+    var hasError by remember(media.key) { mutableStateOf(false) }
+    var seekable by remember(media.key) { mutableStateOf(false) }
     var aspectRatio by remember(media.key) {
         mutableFloatStateOf(if (media.height > 0) media.width.toFloat() / media.height else 1f)
     }
@@ -206,17 +202,19 @@ internal fun VideoPage(
             ZoomableMedia(
                 state = zoomState,
                 aspectRatio = aspectRatio,
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier.fillMaxSize().then(
+                    mediaBackdrop?.let { Modifier.layerBackdrop(it) } ?: Modifier,
+                ),
                 onTap = onTap,
             ) { modifier ->
                 AndroidView(
                     factory = { viewContext ->
                         (LayoutInflater.from(viewContext).inflate(R.layout.viewer_video, null) as PlayerView).apply {
-                            setEnableComposeSurfaceSyncWorkaround(true)
                             this.player = player
                         }
                     },
                     update = { view ->
+                        if (view.player !== player) view.player = player
                         view.contentDescription = media.displayName
                         view.keepScreenOn = playing && isActive && playbackAllowed
                     },
@@ -260,42 +258,38 @@ internal fun VideoPage(
             visible = controlsVisible,
             enter = fadeIn(),
             exit = fadeOut(),
-            modifier = Modifier.align(Alignment.BottomCenter),
+            modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(horizontal = 12.dp, vertical = 8.dp),
         ) {
-            Box(
-                modifier = Modifier.background(
-                    Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.85f))),
-                ).navigationBarsPadding(),
-            ) {
-                VideoControls(
-                    positionMs = positionMs,
-                    durationMs = durationMs,
-                    playing = playing,
-                    wantsToPlay = wantsToPlay,
-                    repeat = repeat,
-                    muted = muted,
-                    seekable = seekable && !hasError,
-                    enabled = !hasError,
-                    onSeek = {
-                        player.seekTo(it)
-                        positionMs = it
-                    },
-                    onPlayChange = { play ->
-                        if (play && player.playbackState == Player.STATE_ENDED) player.seekTo(0L)
-                        wantsToPlay = play
-                    },
-                    onRepeatChange = { repeat = it },
-                    onMuteChange = { muted = it },
-                    onPictureInPicture = if (pictureInPicture?.isSupported == true && isActive) {
-                        {
-                            zoomState.reset()
-                            if (!pictureInPicture.enter()) {
-                                Toast.makeText(context, R.string.picture_in_picture_unavailable, Toast.LENGTH_LONG).show()
-                            }
+            VideoControls(
+                positionMs = positionMs,
+                durationMs = durationMs,
+                wantsToPlay = wantsToPlay,
+                repeat = repeat,
+                muted = muted,
+                seekable = seekable && !hasError,
+                enabled = !hasError,
+                pictureInPictureEnabled = isActive,
+                glassSurfaceColor = timeBubbleSurface,
+                sliderTrackColor = Color.Transparent,
+                onSeek = {
+                    player.seekTo(it)
+                    positionMs = it
+                },
+                onPlayChange = { play ->
+                    if (play && player.playbackState == Player.STATE_ENDED) player.seekTo(0L)
+                    wantsToPlay = play
+                },
+                onRepeatChange = { repeat = it },
+                onMuteChange = { muted = it },
+                onPictureInPicture = if (pictureInPicture?.isSupported == true) {
+                    {
+                        zoomState.reset()
+                        if (!pictureInPicture.enter()) {
+                            Toast.makeText(context, R.string.picture_in_picture_unavailable, Toast.LENGTH_LONG).show()
                         }
-                    } else null,
-                )
-            }
+                    }
+                } else null,
+            )
         }
     }
 }
@@ -305,12 +299,14 @@ internal fun VideoPage(
 private fun VideoControls(
     positionMs: Long,
     durationMs: Long,
-    playing: Boolean,
     wantsToPlay: Boolean,
     repeat: Boolean,
     muted: Boolean,
     seekable: Boolean,
     enabled: Boolean,
+    pictureInPictureEnabled: Boolean,
+    glassSurfaceColor: Color,
+    sliderTrackColor: Color,
     onSeek: (Long) -> Unit,
     onPlayChange: (Boolean) -> Unit,
     onRepeatChange: (Boolean) -> Unit,
@@ -319,8 +315,6 @@ private fun VideoControls(
 ) {
     var scrubFraction by remember { mutableStateOf<Float?>(null) }
     val fraction = if (durationMs > 0L) (positionMs.toFloat() / durationMs).coerceIn(0f, 1f) else 0f
-    val sliderState = rememberSliderState()
-    SideEffect { sliderState.value = scrubFraction ?: fraction }
     val progressLabel = stringResource(R.string.video_progress)
     val labels = listOf(
         stringResource(if (wantsToPlay) R.string.pause_video else R.string.play_video),
@@ -334,13 +328,11 @@ private fun VideoControls(
     )
     val checked = listOf(wantsToPlay, repeat, muted)
     val actions = listOf(onPlayChange, onRepeatChange, onMuteChange)
-    val interactions = remember { List(3) { MutableInteractionSource() } }
 
     Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp)) {
         Slider(
-            state = sliderState,
+            value = scrubFraction ?: fraction,
             onValueChange = {
-                sliderState.value = it
                 scrubFraction = it
             },
             onValueChangeFinished = {
@@ -349,33 +341,29 @@ private fun VideoControls(
             },
             enabled = seekable && durationMs > 0L,
             modifier = Modifier.fillMaxWidth().semantics { contentDescription = progressLabel },
-            track = { state ->
-                LinearWavyProgressIndicator(
-                    progress = { state.value },
-                    modifier = Modifier.fillMaxWidth().height(12.dp),
-                    trackColor = Color.White.copy(alpha = 0.24f),
-                    waveSpeed = if (playing) 24.dp else 0.dp,
-                )
-            },
+            trackColor = sliderTrackColor,
         )
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(
+            DurationBubble(
                 text = formatMediaDuration(scrubFraction?.let { (it * durationMs).toLong() } ?: positionMs),
-                color = Color.White,
-                style = MaterialTheme.typography.labelMedium,
+                glassSurfaceColor = glassSurfaceColor,
             )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(
+                DurationBubble(
                     text = formatMediaDuration(durationMs),
-                    color = Color.White.copy(alpha = 0.72f),
-                    style = MaterialTheme.typography.labelMedium,
+                    glassSurfaceColor = glassSurfaceColor,
+                    muted = true,
                 )
                 if (onPictureInPicture != null) {
-                    IconButton(onClick = onPictureInPicture, enabled = enabled) {
+                    IconButton(
+                        onClick = onPictureInPicture,
+                        enabled = enabled && pictureInPictureEnabled,
+                        surfaceColor = Color.Transparent,
+                    ) {
                         Icon(
                             painterResource(R.drawable.ic_picture_in_picture),
                             contentDescription = stringResource(R.string.picture_in_picture),
@@ -385,43 +373,40 @@ private fun VideoControls(
                 }
             }
         }
-        ButtonGroup(
+        Row(
             modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
-            horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
-            overflowIndicator = { menuState -> ButtonGroupDefaults.OverflowIndicator(menuState = menuState) },
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             labels.forEachIndexed { index, label ->
-                customItem(
-                    buttonGroupContent = {
-                        ToggleButton(
-                            checked = checked[index],
-                            onCheckedChange = actions[index],
-                            enabled = enabled,
-                            interactionSource = interactions[index],
-                            shapes = when (index) {
-                                0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
-                                2 -> ButtonGroupDefaults.connectedTrailingButtonShapes()
-                                else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
-                            },
-                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
-                            modifier = Modifier.weight(1f).height(64.dp)
-                                .animateWidth(interactions[index], compressionLimit = 8.dp),
-                        ) {
-                            Icon(painterResource(icons[index]), contentDescription = label, modifier = Modifier.size(28.dp))
-                        }
-                    },
-                    menuContent = { menuState ->
-                        DropdownMenuItem(
-                            text = { Text(label) },
-                            enabled = enabled,
-                            onClick = {
-                                actions[index](!checked[index])
-                                menuState.dismiss()
-                            },
-                        )
-                    },
-                )
+                ToggleButton(
+                    checked = checked[index],
+                    onCheckedChange = actions[index],
+                    enabled = enabled,
+                    modifier = Modifier.weight(1f).height(56.dp),
+                    surfaceColor = Color.Transparent,
+                ) {
+                    Icon(painterResource(icons[index]), contentDescription = label, modifier = Modifier.size(28.dp))
+                }
             }
         }
     }
+}
+
+@Composable
+private fun DurationBubble(
+    text: String,
+    glassSurfaceColor: Color,
+    muted: Boolean = false,
+) {
+    Text(
+        text = text,
+        color = Color.White.copy(alpha = if (muted) 0.76f else 1f),
+        style = MaterialTheme.typography.labelMedium,
+        modifier = Modifier.liquidGlass(
+            shape = LiquidCapsule,
+            tint = glassSurfaceColor,
+            blurRadius = 6.dp,
+            refraction = 6.dp,
+        ).padding(horizontal = 8.dp, vertical = 5.dp),
+    )
 }

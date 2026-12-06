@@ -17,9 +17,9 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Settings
-import androidx.compose.material3.Button
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FloatingActionButton
+import cum.nkds.naar.ui.glass.LiquidButton as Button
+import cum.nkds.naar.ui.glass.LiquidFilterChip as FilterChip
+import cum.nkds.naar.ui.glass.LiquidFloatingActionButton as FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -27,10 +27,11 @@ import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import cum.nkds.naar.ui.glass.LiquidTextButton as TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -67,6 +68,10 @@ import cum.nkds.naar.ui.components.ShuffleGlyph
 import cum.nkds.naar.ui.components.rememberBrowseScrollBehavior
 import cum.nkds.naar.ui.components.rememberMasonryGridState
 import cum.nkds.naar.ui.gallery.GalleryUiState
+import cum.nkds.naar.ui.glass.LocalBrowseBottomPadding
+import cum.nkds.naar.ui.glass.LocalLiquidBackdrop
+import com.kyant.backdrop.backdrops.layerBackdrop
+import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 
 @Composable
 fun GalleryScreen(
@@ -166,6 +171,7 @@ fun MediaGrid(
     val showShuffleButton by preferences.showShuffleButton.collectAsStateWithLifecycle()
     val blurSettings = rememberMediaBlurSettings(preferences)
     val haptics = LocalHapticFeedback.current
+    val gridBackdrop = rememberLayerBackdrop()
     Box(
         modifier = modifier.fillMaxSize().pointerInput(gridState, preferences, haptics) {
             awaitEachGesture {
@@ -200,7 +206,7 @@ fun MediaGrid(
             columns = columns,
             state = gridState,
             blurSettings = blurSettings,
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier.fillMaxSize().layerBackdrop(gridBackdrop),
             selection = selection,
             onMediaClick = onMediaClick,
         )
@@ -208,12 +214,15 @@ fun MediaGrid(
         GridScrollbar(state = gridState)
         if (showShuffleButton && onShuffleClick != null && media.isNotEmpty() && selection?.isActive != true) {
             val description = stringResource(R.string.shuffle_media)
-            FloatingActionButton(
-                onClick = onShuffleClick,
-                modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp)
-                    .semantics { contentDescription = description },
-            ) {
-                ShuffleGlyph(color = LocalContentColor.current, modifier = Modifier.size(24.dp))
+            CompositionLocalProvider(LocalLiquidBackdrop provides gridBackdrop) {
+                FloatingActionButton(
+                    onClick = onShuffleClick,
+                    modifier = Modifier.align(Alignment.BottomEnd)
+                        .padding(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 16.dp + LocalBrowseBottomPadding.current)
+                        .semantics { contentDescription = description },
+                ) {
+                    ShuffleGlyph(color = LocalContentColor.current, modifier = Modifier.size(24.dp))
+                }
             }
         }
     }

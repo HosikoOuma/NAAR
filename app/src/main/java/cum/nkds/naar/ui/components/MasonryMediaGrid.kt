@@ -46,6 +46,7 @@ import androidx.compose.ui.unit.dp
 import cum.nkds.naar.data.GalleryMedia
 import cum.nkds.naar.R
 import cum.nkds.naar.ui.browse.MediaSelectionState
+import cum.nkds.naar.ui.glass.LocalBrowseBottomPadding
 import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
 
@@ -114,7 +115,8 @@ internal fun MasonryMediaGrid(
             }
         }
     }
-    val measurePolicy = remember(media, columns, state, keys) {
+    val bottomPadding = LocalBrowseBottomPadding.current
+    val measurePolicy = remember(media, columns, state, keys, bottomPadding) {
         val aspectRatios = media.map { item ->
             if (item.width > 0 && item.height > 0) item.width.toFloat() / item.height else 1f
         }
@@ -127,7 +129,7 @@ internal fun MasonryMediaGrid(
             }
                 ?: MasonryGridLayout(aspectRatios, constraints.maxWidth, columns, padding, spacing)
                     .also { cachedLayout = it }
-            state.updateLayout(positions, keys, constraints.maxHeight)
+            state.updateLayout(positions, keys, constraints.maxHeight, bottomPadding.roundToPx())
             val offset = state.scrollOffset.roundToInt()
             val visible = positions.visibleIndices(offset, constraints.maxHeight)
             val placeables = visible.map { index ->

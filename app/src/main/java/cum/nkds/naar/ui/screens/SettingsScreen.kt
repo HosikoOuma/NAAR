@@ -13,16 +13,16 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledTonalButton
+import cum.nkds.naar.ui.glass.LiquidButton as FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import cum.nkds.naar.ui.glass.LiquidIconButton as IconButton
 import androidx.compose.material3.LargeTopAppBar
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.Switch
+import cum.nkds.naar.ui.glass.LiquidTextButton as TextButton
+import cum.nkds.naar.ui.glass.LiquidSwitch as Switch
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberTopAppBarState
 import androidx.compose.runtime.Composable
@@ -38,6 +38,7 @@ import cum.nkds.naar.R
 import cum.nkds.naar.data.updates.UpdateCheckResult
 import cum.nkds.naar.ui.updates.AppUpdateUiState
 import cum.nkds.naar.ui.updates.messageRes
+import cum.nkds.naar.ui.glass.LocalBrowseBottomPadding
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -71,7 +72,8 @@ fun SettingsScreen(
             ),
         )
         Column(
-            modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+            modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+                .padding(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 16.dp + LocalBrowseBottomPadding.current),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             SettingsSwitch(

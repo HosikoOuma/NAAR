@@ -1,0 +1,11 @@
+AndroidLiquidGlass / Backdrop catalog by Kyant
+Source: https://github.com/Kyant0/AndroidLiquidGlass
+License: Apache License, Version 2.0 (see AndroidLiquidGlass-LICENSE.txt).
+
+The LiquidButton, LiquidSlider, LiquidToggle, LiquidBottomTab,
+LiquidBottomTabs, DampedDragAnimation, InteractiveHighlight and gesture
+inspection implementations were adapted from the supplied catalog sources.
+
+Modifications for NAAR: Android Backdrop 1.0.6 / Compose compatibility,
+application theme and backdrop integration, disabled states, accessibility,
+seek completion callbacks, and horizontal drag/cancellation handling.

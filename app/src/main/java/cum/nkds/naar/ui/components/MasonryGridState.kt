@@ -27,6 +27,7 @@ internal class MasonryGridState : ScrollableState {
     private var layout by mutableStateOf<MasonryGridLayout?>(null)
     private var keys: List<String> = emptyList()
     private var viewportHeight by mutableIntStateOf(0)
+    private var bottomPadding by mutableIntStateOf(0)
     private var restoredAnchor: Anchor? = null
     private val scrolling = ScrollableState { delta ->
         val previous = scrollOffset
@@ -34,7 +35,7 @@ internal class MasonryGridState : ScrollableState {
         scrollOffset - previous
     }
 
-    val maxScrollOffset: Int get() = ((layout?.contentHeight ?: 0) - viewportHeight).coerceAtLeast(0)
+    val maxScrollOffset: Int get() = ((layout?.contentHeight ?: 0) + bottomPadding - viewportHeight).coerceAtLeast(0)
     val scrollViewportSize: Int get() = (viewportHeight - (layout?.padding ?: 0) * 2).coerceAtLeast(0)
     val firstVisibleItemIndex: Int?
         get() = layout?.visibleIndices(scrollOffset.roundToInt(), viewportHeight)?.firstOrNull()
@@ -45,7 +46,7 @@ internal class MasonryGridState : ScrollableState {
     override val lastScrolledBackward: Boolean get() = scrolling.lastScrolledBackward
     override val scrollIndicatorState: ScrollIndicatorState = object : ScrollIndicatorState {
         override val scrollOffset: Int get() = this@MasonryGridState.scrollOffset.roundToInt()
-        override val contentSize: Int get() = layout?.contentHeight ?: 0
+        override val contentSize: Int get() = (layout?.contentHeight ?: 0) + bottomPadding
         override val viewportSize: Int get() = viewportHeight
     }
 
@@ -87,7 +88,7 @@ internal class MasonryGridState : ScrollableState {
         }
     }
 
-    fun updateLayout(next: MasonryGridLayout, nextKeys: List<String>, height: Int) {
+    fun updateLayout(next: MasonryGridLayout, nextKeys: List<String>, height: Int, contentBottomPadding: Int = 0) {
         // Layout changes preserve the first visible media by key, including after resizing.
         Snapshot.withoutReadObservation {
             if (layout !== next || keys !== nextKeys) {
@@ -107,6 +108,7 @@ internal class MasonryGridState : ScrollableState {
                 }
             }
             viewportHeight = height
+            bottomPadding = contentBottomPadding
             scrollOffset = scrollOffset.coerceIn(0f, maxScrollOffset.toFloat())
         }
     }

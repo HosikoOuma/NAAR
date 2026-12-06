@@ -14,17 +14,17 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
+import cum.nkds.naar.ui.glass.LiquidAlertDialog as AlertDialog
+import cum.nkds.naar.ui.glass.LiquidButton as Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import cum.nkds.naar.ui.glass.LiquidIconButton as IconButton
 import androidx.compose.material3.LargeTopAppBar
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import cum.nkds.naar.ui.glass.LiquidTextButton as TextButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberTopAppBarState
@@ -43,6 +43,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import cum.nkds.naar.R
 import cum.nkds.naar.data.tags.Tag
 import cum.nkds.naar.ui.tags.BackupViewModel
+import cum.nkds.naar.ui.glass.LocalBrowseBottomPadding
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 
@@ -82,7 +83,8 @@ fun TagSettingsScreen(
             ),
         )
         Column(
-            modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+            modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+                .padding(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 16.dp + LocalBrowseBottomPadding.current),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Text(stringResource(R.string.settings_tags_description))

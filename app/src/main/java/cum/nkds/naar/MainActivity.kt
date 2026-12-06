@@ -20,9 +20,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.material3.AlertDialog
+import cum.nkds.naar.ui.glass.LiquidAlertDialog as AlertDialog
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import cum.nkds.naar.ui.glass.LiquidTextButton as TextButton
 import android.provider.MediaStore
 import android.widget.Toast
 import androidx.lifecycle.compose.collectAsStateWithLifecycle

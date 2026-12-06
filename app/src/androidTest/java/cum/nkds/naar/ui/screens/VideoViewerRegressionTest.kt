@@ -1,0 +1,211 @@
+package cum.nkds.naar.ui.screens
+
+import android.media.MediaCodec
+import android.media.MediaCodecInfo
+import android.media.MediaFormat
+import android.media.MediaMuxer
+import android.net.Uri
+import android.content.pm.PackageManager
+import android.view.View
+import android.view.ViewGroup
+import androidx.activity.ComponentActivity
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipe
+import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.ui.PlayerView
+import androidx.test.platform.app.InstrumentationRegistry
+import cum.nkds.naar.data.GalleryMedia
+import cum.nkds.naar.data.MediaType
+import cum.nkds.naar.R
+import cum.nkds.naar.ui.theme.NaarTheme
+import java.io.File
+import java.util.concurrent.atomic.AtomicReference
+import org.junit.After
+import org.junit.Assert.assertSame
+import org.junit.Assume.assumeTrue
+import org.junit.Rule
+import org.junit.Test
+
+@androidx.annotation.OptIn(UnstableApi::class)
+class VideoViewerRegressionTest {
+    @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
+    private val files = mutableListOf<File>()
+    private val instrumentation = InstrumentationRegistry.getInstrumentation()
+
+    @After fun cleanUp() { files.forEach { it.delete() } }
+
+    @Test
+    fun cancellingASwipeAcrossThePageBoundaryKeepsTheCurrentPlayer() {
+        val items = showVideos()
+        val originalPlayer = awaitPlayer(items[0])
+        compose.onRoot().performTouchInput {
+            down(Offset(width * 0.85f, height * 0.4f))
+            moveTo(Offset(width * 0.2f, height * 0.4f), 500)
+        }
+        compose.waitForIdle()
+        compose.onRoot().performTouchInput {
+            moveTo(Offset(width * 0.85f, height * 0.4f), 500)
+            cancel()
+        }
+        compose.onNodeWithText(items[0].displayName).assertIsDisplayed()
+        assertSame("A cancelled swipe must not release and rebuild the video player", originalPlayer, awaitPlayer(items[0]))
+        assertVisibleVideoFrame(items[0])
+    }
+
+    @Test
+    fun pictureInPictureControlStaysVisibleWhileSwipingBetweenVideos() {
+        assumeTrue(compose.activity.packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE))
+        val items = showVideos()
+        awaitPlayer(items[0])
+        val pictureInPictureButton = compose.onNodeWithContentDescription(
+            compose.activity.getString(R.string.picture_in_picture),
+        )
+        pictureInPictureButton.assertIsDisplayed()
+
+        compose.onRoot().performTouchInput {
+            down(Offset(width * 0.85f, height * 0.4f))
+            moveTo(Offset(width * 0.2f, height * 0.4f), 500)
+        }
+
+        pictureInPictureButton.assertIsDisplayed()
+        compose.onRoot().performTouchInput { cancel() }
+    }
+
+    @Test
+    fun pagingBetweenRealVideosAndSeekingDoesNotLosePlayback() {
+        val items = showVideos()
+        val firstPlayer = awaitPlayer(items[0])
+        assertVisibleVideoFrame(items[0])
+        compose.onNodeWithContentDescription("Video position").performTouchInput {
+            swipe(Offset(width * 0.2f, centerY), Offset(width * 0.6f, centerY), 350)
+        }
+        compose.waitUntil(5_000) { onMain { firstPlayer.currentPosition >= 5_000L } }
+        compose.onNodeWithText(items[0].displayName).assertIsDisplayed()
+        val positionBeforePaging = onMain { firstPlayer.currentPosition }
+        swipeVideo(left = true)
+        awaitPlayer(items[1])
+        compose.onNodeWithText(items[1].displayName).assertIsDisplayed()
+        assertVisibleVideoFrame(items[1])
+        swipeVideo(left = false)
+        val restoredPlayer = awaitPlayer(items[0])
+        compose.waitUntil(5_000) { onMain { restoredPlayer.currentPosition >= positionBeforePaging - 500L } }
+        assertVisibleVideoFrame(items[0])
+    }
+
+    private fun showVideos(): List<GalleryMedia> {
+        val items = listOf(video(1, 80), video(2, 140))
+        compose.setContent {
+            NaarTheme(darkTheme = true) {
+                ViewerScreen(items, isLoading = false, mediaIndex = 0, onBack = {})
+            }
+        }
+        return items
+    }
+
+    private fun swipeVideo(left: Boolean) {
+        compose.onRoot().performTouchInput {
+            val start = if (left) 0.85f else 0.15f
+            swipe(Offset(width * start, height * 0.4f), Offset(width * (1f - start), height * 0.4f), 400)
+        }
+    }
+
+    private fun awaitPlayer(media: GalleryMedia): Player {
+        var result: Player? = null
+        compose.waitUntil(10_000) {
+            result = onMain {
+                fun find(view: View): PlayerView? {
+                    if (view is PlayerView && view.player?.currentMediaItem?.localConfiguration?.uri == media.uri) return view
+                    if (view is ViewGroup) for (index in 0 until view.childCount) find(view.getChildAt(index))?.let { return it }
+                    return null
+                }
+                find(compose.activity.window.decorView)?.player
+            }
+            onMain { result?.isPlaying == true }
+        }
+        return requireNotNull(result)
+    }
+
+    private fun assertVisibleVideoFrame(media: GalleryMedia) {
+        val expectedRed = if (media.id == 1L) 75 else 144
+        compose.waitUntil(5_000) {
+            val bitmap = instrumentation.uiAutomation.takeScreenshot() ?: return@waitUntil false
+            try {
+                val pixel = bitmap.getPixel(bitmap.width / 2, bitmap.height / 2)
+                kotlin.math.abs(android.graphics.Color.red(pixel) - expectedRed) < 25
+            } finally { bitmap.recycle() }
+        }
+    }
+
+    private fun <T> onMain(block: () -> T): T {
+        val result = AtomicReference<T>()
+        instrumentation.runOnMainSync { result.set(block()) }
+        return result.get()
+    }
+
+    /** Private silent clips exercise real decoding, without reading the user's library. */
+    private fun video(id: Long, luma: Int): GalleryMedia {
+        val file = File.createTempFile("viewer-regression-$id-", ".mp4", compose.activity.cacheDir)
+        files += file
+        val width = 320
+        val height = 240
+        val format = MediaFormat.createVideoFormat(MediaFormat.MIMETYPE_VIDEO_AVC, width, height).apply {
+            setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatYUV420Flexible)
+            setInteger(MediaFormat.KEY_BIT_RATE, 128_000)
+            setInteger(MediaFormat.KEY_FRAME_RATE, 10)
+            setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 1)
+        }
+        val codec = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_VIDEO_AVC)
+        val muxer = MediaMuxer(file.absolutePath, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
+        val info = MediaCodec.BufferInfo()
+        val frame = ByteArray(width * height * 3 / 2) { if (it < width * height) luma.toByte() else 128.toByte() }
+        var track = -1
+        var started = false
+        try {
+            codec.configure(format, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
+            codec.start()
+            for (index in 0..300) {
+                val input = codec.dequeueInputBuffer(5_000_000)
+                check(input >= 0)
+                val end = index == 300
+                if (!end) requireNotNull(codec.getInputBuffer(input)).apply { clear(); put(frame) }
+                codec.queueInputBuffer(input, 0, if (end) 0 else frame.size, index * 100_000L,
+                    if (end) MediaCodec.BUFFER_FLAG_END_OF_STREAM else 0)
+                while (true) {
+                    val output = codec.dequeueOutputBuffer(info, if (end) 5_000_000 else 10_000)
+                    when {
+                        output == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED -> {
+                            track = muxer.addTrack(codec.outputFormat)
+                            muxer.start()
+                            started = true
+                        }
+                        output >= 0 -> {
+                            if (info.size > 0 && info.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG == 0) {
+                                muxer.writeSampleData(track, requireNotNull(codec.getOutputBuffer(output)), info)
+                            }
+                            val finished = info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0
+                            codec.releaseOutputBuffer(output, false)
+                            if (finished) break
+                        }
+                        output == MediaCodec.INFO_TRY_AGAIN_LATER -> { check(!end); break }
+                    }
+                }
+            }
+        } finally {
+            codec.release()
+            if (started) muxer.stop()
+            muxer.release()
+        }
+        return GalleryMedia(
+            id = id, uri = Uri.fromFile(file), displayName = file.name, dateTaken = id,
+            width = width, height = height, albumName = "Tests", albumId = "tests",
+            type = MediaType.Video, mimeType = "video/mp4", durationMs = 30_000L,
+        )
+    }
+}

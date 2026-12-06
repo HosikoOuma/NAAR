@@ -8,7 +8,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material3.FilledIconButton
+import cum.nkds.naar.ui.glass.LiquidIconButton as FilledIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -41,6 +41,8 @@ import cum.nkds.naar.data.imageDisplayInfo
 import cum.nkds.naar.data.mediaImageRequest
 import cum.nkds.naar.ui.components.MediaZoomState
 import cum.nkds.naar.ui.components.ZoomableMedia
+import cum.nkds.naar.ui.glass.LocalViewerMediaBackdrop
+import com.kyant.backdrop.backdrops.layerBackdrop
 
 @Composable
 internal fun ImagePage(
@@ -52,6 +54,7 @@ internal fun ImagePage(
     onTap: () -> Unit,
 ) {
     val context = LocalContext.current
+    val mediaBackdrop = LocalViewerMediaBackdrop.current
     val request = remember(context, media) { mediaImageRequest(context, media, animate = true) }
     val lifecycleState by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
     var drawable by remember(media.key) { mutableStateOf<Drawable?>(null) }
@@ -72,7 +75,12 @@ internal fun ImagePage(
     }
 
     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        ZoomableMedia(state = zoomState, aspectRatio = aspectRatio, modifier = Modifier.fillMaxSize(), onTap = onTap) { modifier ->
+        ZoomableMedia(
+            state = zoomState,
+            aspectRatio = aspectRatio,
+            modifier = Modifier.fillMaxSize().then(mediaBackdrop?.let { Modifier.layerBackdrop(it) } ?: Modifier),
+            onTap = onTap,
+        ) { modifier ->
             key(retry) {
                 AsyncImage(
                     model = request,

@@ -4,7 +4,7 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:contentDescription="@string/video"
-    app:surface_type="surface_view"
+    app:surface_type="texture_view"
     app:resize_mode="fit"
     app:use_controller="false"
     app:show_buffering="never" />

@@ -66,6 +66,24 @@ class MasonryGridStateTest {
     }
 
     @Test
+    fun floatingNavigationPaddingKeepsTheLastMediaAboveTheBar() = runTest {
+        val layout = layout()
+        val state = MasonryGridState()
+        val bottomInset = 280
+        state.updateLayout(layout, keys, 1200, contentBottomPadding = bottomInset)
+
+        state.scrollToFraction(1f)
+
+        val lastBottom = layout.items.maxOf { it.bottom } - state.scrollOffset
+        assertTrue(lastBottom <= 1200 - bottomInset)
+        assertEquals(layout.contentHeight + bottomInset, state.scrollIndicatorState.contentSize)
+        assertFalse(state.canScrollForward)
+
+        state.updateLayout(layout, keys, 1200, contentBottomPadding = 0)
+        assertEquals((layout.contentHeight - 1200).toFloat(), state.scrollOffset)
+    }
+
+    @Test
     fun firstVisibleItemIndexTracksTheGridScrollPosition() = runTest {
         val layout = layout()
         val state = MasonryGridState()

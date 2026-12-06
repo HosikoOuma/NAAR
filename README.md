@@ -4,7 +4,7 @@ NAAR is a small Android photo and video gallery built with Jetpack Compose and M
 
 - Application ID: `cum.nkds.naar`
 - Minimum Android version: Android 12 (API 31)
-- UI: Jetpack Compose with monochrome light and dark themes and bundled Unbounded typography
+- UI: Jetpack Compose with monochrome Liquid Glass controls, light and dark themes, and bundled Unbounded typography
 - Architecture: MVVM, StateFlow, and Compose Navigation
 - Language: English
 
@@ -16,7 +16,7 @@ Long-press a thumbnail to select media in the gallery, an album, search results 
 
 The large top app bar in the gallery, folders, folder contents, trash and search offers icon-only sorting, reverse order, single-date and **All media / Photos only / Videos only** controls. Files can be sorted by date taken (newest first), name (A–Z) or size (largest first); folders by date, name or matching item count (largest first). The selected date filters to that calendar day in the device's time zone. Folder covers and counts reflect the filters, which carry into an opened folder. Each screen keeps its own options when switching tabs or returning from the viewer, including after state restoration. The viewer follows the displayed list's order. Open **Settings** from the gallery to manage tags and import or create database backups.
 
-The swipeable viewer shows the media name at the top and supports pinch and double-tap zoom, panning, and sharing. Tags, delete and restore actions use icons with long-press tooltips and accessibility labels. Double-tap zoom animates to 3× around the tapped point and back to fit with Material 3 Expressive's slow spatial spring. Pinching or panning takes over the animation immediately. Tap a photo or video once to hide the viewer controls and system bars; tap again to bring them back. Videos play with Media3, a wavy seek indicator, and grouped play/pause, repeat, and mute icons with accessibility labels. Tap **Picture in picture** beside the video duration to watch in Android's floating window, with play/pause controls. The window follows the video's aspect ratio; expanding it returns to the same position, repeat and mute settings. Android must allow picture in picture for NAAR. Playback pauses when the app leaves the foreground without picture in picture, the floating window closes, or the viewer changes pages.
+The swipeable viewer shows the media name at the top and supports pinch and double-tap zoom, panning, and sharing. Tags, delete and restore actions use icons with long-press tooltips and accessibility labels. Double-tap zoom animates to 3× around the tapped point and back to fit with Material 3 Expressive's slow spatial spring. Pinching or panning takes over the animation immediately. Tap a photo or video once to hide the viewer controls and system bars; tap again to bring them back. Videos play with Media3, a glass seek thumb, and grouped glass play/pause, repeat, and mute controls with accessibility labels. Tap **Picture in picture** beside the video duration to watch in Android's floating window, with play/pause controls. The window follows the video's aspect ratio; expanding it returns to the same position, repeat and mute settings. Android must allow picture in picture for NAAR. Playback pauses when the app leaves the foreground without picture in picture, the floating window closes, or the viewer changes pages.
 
 Tap the shuffle icon at the bottom right of the gallery, folder contents, search results or trash to open the current filtered media in random order. The viewer keeps that order while paging and after screen recreation; returning to the grid preserves its normal sort order. The button is hidden during selection and on empty lists. Turn off **Settings → Show shuffle button** to hide it everywhere; the preference persists across app restarts.
 
@@ -43,3 +43,13 @@ NAAR checks for updates from GitHub Releases at startup. Use **Settings → App 
 ## Layout and system bars
 
 Keep the root `NavHost` at the full window size. `BrowseScaffold` owns system insets and the bottom navigation for gallery and album destinations, reserving system bar space even while the bars are hidden. Browsing screens must not add their own system bar padding. The viewer draws across the full window and manages system bar visibility only while it is the current destination, restoring the bars as soon as navigation leaves it. Keep these responsibilities in place when adding screens so transitions do not resize the outgoing or incoming content.
+
+## Liquid Glass
+
+Buttons, switches, checkboxes, filter chips, the floating bottom navigation, video controls and app dialogs use [Kyant's Backdrop](https://github.com/Kyant0/AndroidLiquidGlass). The Android artifact is pinned to `1.0.6` to avoid migrating the whole app to the Kotlin/Compose Multiplatform versions required by Backdrop 2.x. Nothing depends on a local checkout. Android 13+ supports lens refraction; Android 12 retains blur, highlights and translucent surfaces.
+
+Shared components live in `ui/glass`. Existing screens import their glass replacements with aliases. Material buttons, the slider and dialogs retain their native interaction and accessibility behavior. Switches and checkboxes expose standard toggle semantics. System permission, file picker and installer dialogs remain Android-owned.
+
+Only content behind a control is captured: grids feed the shuffle button and floating navigation, and photos feed viewer controls. Nested glass exports its surface with `exportedBackdrop`, never a layer containing controls that read that same layer. Dialog backdrops use screen coordinates to align separate windows. HDR video keeps its `SurfaceView`; its live frames cannot be sampled by Compose glass and are not converted to a texture just for the effect.
+
+`LocalBrowseBottomPadding` reserves the floating navigation's space at the end of scrollable content, rather than clipping the whole screen above it. Use it as content padding in new browsing lists so their last items remain reachable above the bar.
