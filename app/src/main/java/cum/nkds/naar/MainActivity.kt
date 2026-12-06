@@ -39,6 +39,8 @@ import cum.nkds.naar.ui.gallery.MediaFilesViewModel
 import cum.nkds.naar.ui.gallery.albumsWithCreatedFolders
 import cum.nkds.naar.ui.navigation.NaarNavigation
 import cum.nkds.naar.ui.theme.NaarTheme
+import cum.nkds.naar.ui.updates.AppUpdateHost
+import cum.nkds.naar.ui.updates.AppUpdateViewModel
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -59,6 +61,8 @@ private fun NaarApp() {
     val uiState by galleryViewModel.uiState.collectAsStateWithLifecycle()
     val filesViewModel: MediaFilesViewModel = viewModel()
     val filesState by filesViewModel.uiState.collectAsStateWithLifecycle()
+    val updateViewModel: AppUpdateViewModel = viewModel(factory = AppUpdateViewModel.Factory)
+    val updateState by updateViewModel.uiState.collectAsStateWithLifecycle()
     val albums = remember(uiState.albums, filesState.folders, uiState.hiddenFolderIds) {
         albumsWithCreatedFolders(uiState.albums, filesState.folders).filterNot { it.id in uiState.hiddenFolderIds }
     }
@@ -197,6 +201,9 @@ private fun NaarApp() {
         onSetFolderHidden = galleryViewModel::setFolderHidden,
         onSetFolderBlurred = galleryViewModel::setFolderBlurred,
         onInvertHiddenFolders = galleryViewModel::invertHiddenFolders,
+        updateState = updateState,
+        onCheckForUpdates = { updateViewModel.checkForUpdates() },
+        onShowUpdate = updateViewModel::showUpdate,
     )
     MediaFileDialogs(
         state = filesState,
@@ -209,6 +216,7 @@ private fun NaarApp() {
         onBrowseFolders = { filesViewModel.browseFolders() },
         onChooseFolderParent = { filesViewModel.browseFolders(forCreation = true) },
     )
+    AppUpdateHost(viewModel = updateViewModel, state = updateState)
 }
 
 private data class MediaStoreAction(val media: List<GalleryMedia>, val trashed: Boolean?)

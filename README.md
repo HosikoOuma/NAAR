@@ -36,6 +36,8 @@ Open **Settings → Hidden folders** to hide selected folders and their photos a
 
 Open this folder in Android Studio to build and run the app.
 
+NAAR checks for updates from GitHub Releases at startup. Use **Settings → App updates → Check for updates** to check manually, download a newer APK and open Android's installer. The release source must be public; see [GitHub updates](docs/updates.md) for versioning, signing and publishing instructions.
+
 ## Layout and system bars
 
 Keep the root `NavHost` at the full window size. `BrowseScaffold` owns system insets and the bottom navigation for gallery and album destinations, reserving system bar space even while the bars are hidden. Browsing screens must not add their own system bar padding. The viewer draws across the full window and manages system bar visibility only while it is the current destination, restoring the bars as soon as navigation leaves it. Keep these responsibilities in place when adding screens so transitions do not resize the outgoing or incoming content.

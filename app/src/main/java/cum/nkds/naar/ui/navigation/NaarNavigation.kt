@@ -35,6 +35,7 @@ import cum.nkds.naar.ui.screens.ViewerScreen
 import cum.nkds.naar.ui.screens.SettingsScreen
 import cum.nkds.naar.ui.screens.TrashScreen
 import cum.nkds.naar.ui.theme.NaarTheme
+import cum.nkds.naar.ui.updates.AppUpdateUiState
 import cum.nkds.naar.data.GalleryMedia
 import cum.nkds.naar.ui.browse.MediaBrowseOptions
 import cum.nkds.naar.ui.browse.MediaSelectionActions
@@ -76,6 +77,9 @@ fun NaarNavigation(
     onSetFolderHidden: (String, Boolean) -> Unit = { _, _ -> },
     onSetFolderBlurred: (String, Boolean) -> Unit = { _, _ -> },
     onInvertHiddenFolders: (List<String>) -> Unit = {},
+    updateState: AppUpdateUiState = AppUpdateUiState(),
+    onCheckForUpdates: () -> Unit = {},
+    onShowUpdate: () -> Unit = {},
 ) {
     val navController = rememberNavController()
     val selectionActions = MediaSelectionActions(
@@ -271,6 +275,9 @@ fun NaarNavigation(
                     onHiddenFolders = { navController.navigate(NaarRoute.HiddenFolders) },
                     onTags = { navController.navigate(NaarRoute.TagSettings) },
                     onBlurFolders = { navController.navigate(NaarRoute.BlurFolders) },
+                    updateState = updateState,
+                    onCheckForUpdates = onCheckForUpdates,
+                    onShowUpdate = onShowUpdate,
                 )
             }
         }

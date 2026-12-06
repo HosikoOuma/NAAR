@@ -9,6 +9,11 @@ room {
     schemaDirectory("$projectDir/schemas")
 }
 
+val updateRepository = providers.gradleProperty("naarUpdateRepository").orElse("HosikoOuma/NAAR").get()
+require(updateRepository.matches(Regex("[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+"))) {
+    "naarUpdateRepository must be a GitHub owner/repository."
+}
+
 android {
     namespace = "cum.nkds.naar"
     compileSdk {
@@ -19,8 +24,9 @@ android {
         applicationId = "cum.nkds.naar"
         minSdk = 31
         targetSdk = 37
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = providers.gradleProperty("naarVersionCode").orElse("1").get().toInt()
+        versionName = providers.gradleProperty("naarVersionName").orElse("1.0").get()
+        buildConfigField("String", "UPDATE_REPOSITORY", "\"$updateRepository\"")
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -37,6 +43,7 @@ android {
 
     buildFeatures {
         compose = true
+        buildConfig = true
     }
     sourceSets.getByName("androidTest").assets.directories.add("$projectDir/schemas")
 }

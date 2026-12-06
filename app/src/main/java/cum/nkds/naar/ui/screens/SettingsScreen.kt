@@ -2,6 +2,7 @@ package cum.nkds.naar.ui.screens
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -12,6 +13,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -19,6 +21,7 @@ import androidx.compose.material3.LargeTopAppBar
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberTopAppBarState
@@ -32,6 +35,9 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import cum.nkds.naar.NaarApplication
 import cum.nkds.naar.R
+import cum.nkds.naar.data.updates.UpdateCheckResult
+import cum.nkds.naar.ui.updates.AppUpdateUiState
+import cum.nkds.naar.ui.updates.messageRes
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -40,6 +46,9 @@ fun SettingsScreen(
     onHiddenFolders: () -> Unit = {},
     onTags: () -> Unit = {},
     onBlurFolders: () -> Unit = {},
+    updateState: AppUpdateUiState = AppUpdateUiState(),
+    onCheckForUpdates: () -> Unit = {},
+    onShowUpdate: () -> Unit = {},
 ) {
     val preferences = (LocalContext.current.applicationContext as NaarApplication).galleryPreferences
     val showShuffleButton by preferences.showShuffleButton.collectAsStateWithLifecycle()
@@ -102,6 +111,27 @@ fun SettingsScreen(
                 checked = blurTrash,
                 onCheckedChange = preferences::setBlurTrash,
             )
+            HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
+            Text(stringResource(R.string.app_updates), style = MaterialTheme.typography.titleLarge)
+            Text(stringResource(R.string.installed_version, updateState.currentVersion))
+            val availableRelease = updateState.release
+            val updateDescription = when {
+                updateState.isChecking -> stringResource(R.string.checking_for_updates)
+                updateState.checkFailure != null -> stringResource(updateState.checkFailure.messageRes)
+                availableRelease != null -> stringResource(R.string.update_available, availableRelease.version)
+                updateState.result == UpdateCheckResult.UpToDate -> stringResource(R.string.update_up_to_date)
+                updateState.result == UpdateCheckResult.NoPublicRelease -> stringResource(R.string.update_no_public_release)
+                else -> null
+            }
+            updateDescription?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilledTonalButton(onClick = onCheckForUpdates, enabled = !updateState.busy) {
+                    Text(stringResource(R.string.check_for_updates))
+                }
+                if (availableRelease != null) {
+                    TextButton(onClick = onShowUpdate) { Text(stringResource(R.string.view_update)) }
+                }
+            }
         }
     }
 }
