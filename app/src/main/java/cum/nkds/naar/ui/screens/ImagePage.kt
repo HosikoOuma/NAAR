@@ -6,7 +6,10 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.Button
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material3.FilledIconButton
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -100,7 +103,9 @@ internal fun ImagePage(
         if (failed) {
             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(stringResource(R.string.photo_unavailable), color = Color.White)
-                Button(onClick = { retry++ }) { Text(stringResource(R.string.retry)) }
+                FilledIconButton(onClick = { retry++ }) {
+                    Icon(Icons.Rounded.Refresh, contentDescription = stringResource(R.string.retry))
+                }
             }
         }
     }

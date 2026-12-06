@@ -25,6 +25,7 @@
     <string name="share_photo">Share media</string>
     <string name="share_media_error">Could not share this media. Check file access and try again.</string>
     <string name="select_media">Select media</string>
+    <string name="select_all">Select all</string>
     <string name="clear_selection">Clear selection</string>
     <string name="selected_media_count">Selected: %1$d</string>
     <plurals name="move_selected_to_trash_confirmation">

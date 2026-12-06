@@ -17,7 +17,6 @@ import androidx.compose.ui.test.ComposeTimeoutException
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
-import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.lifecycle.Lifecycle
 import androidx.media3.common.Player
@@ -101,8 +100,8 @@ class VideoPictureInPictureTest {
     @Test
     fun pictureInPictureKeepsPlayingSupportsPauseAndExpandsWithTheSamePlayer() {
         val player = videoPlayer()
-        compose.onNodeWithText("Repeat").performClick()
-        compose.onNodeWithText("Mute").performClick()
+        compose.onNodeWithContentDescription("Repeat").performClick()
+        compose.onNodeWithContentDescription("Mute").performClick()
         compose.waitUntil(5_000) { onMain { player.repeatMode == Player.REPEAT_MODE_ONE && player.volume == 0f } }
         val position = onMain { player.currentPosition }
 
@@ -131,7 +130,7 @@ class VideoPictureInPictureTest {
     @Test
     fun pausedVideoStaysPausedWhenEnteringAndExpandingPictureInPicture() {
         val player = videoPlayer()
-        compose.onNodeWithText("Pause").performClick()
+        compose.onNodeWithContentDescription("Pause").performClick()
         compose.waitUntil(5_000) { onMain { !player.playWhenReady } }
         val position = onMain { player.currentPosition }
 
@@ -140,7 +139,7 @@ class VideoPictureInPictureTest {
         onMain { assertFalse(player.isPlaying) }
         expandPlayer()
 
-        compose.onNodeWithText("Play").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Play").assertIsDisplayed()
         onMain {
             assertFalse(player.playWhenReady)
             assertEquals(position, player.currentPosition)

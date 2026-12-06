@@ -16,6 +16,7 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -44,6 +45,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -57,8 +59,10 @@ import cum.nkds.naar.ui.components.MediaZoomState
 import cum.nkds.naar.ui.components.ViewerSystemBars
 import cum.nkds.naar.ui.components.rememberVideoPictureInPictureState
 import cum.nkds.naar.ui.components.MediaDetailsDialog
+import cum.nkds.naar.ui.components.BrowseIconButton
 import cum.nkds.naar.ui.components.rememberViewerColorMode
 import cum.nkds.naar.ui.components.TagDialog
+import cum.nkds.naar.ui.components.TagGlyph
 import cum.nkds.naar.ui.components.MediaFileActionsMenu
 import cum.nkds.naar.data.tags.Tag
 import java.text.DateFormat
@@ -259,18 +263,28 @@ fun ViewerScreen(
                 actions = {
                     if (currentMedia != null) {
                         if (currentMedia.isTrashed) {
-                            androidx.compose.material3.TextButton(onClick = { onRestoreFromTrash(currentMedia) }) {
-                                Text(stringResource(R.string.restore), color = Color.White)
+                            BrowseIconButton(
+                                description = stringResource(R.string.restore),
+                                onClick = { onRestoreFromTrash(currentMedia) },
+                            ) {
+                                Icon(painterResource(R.drawable.ic_restore_from_trash), contentDescription = null, tint = Color.White)
                             }
-                            androidx.compose.material3.TextButton(onClick = { showPermanentDeleteConfirmation = true }) {
-                                Text(stringResource(R.string.delete_short), color = Color.White)
+                            BrowseIconButton(
+                                description = stringResource(R.string.delete_short),
+                                onClick = { showPermanentDeleteConfirmation = true },
+                            ) {
+                                Icon(Icons.Rounded.Delete, contentDescription = null, tint = Color.White)
                             }
                         } else {
-                            androidx.compose.material3.TextButton(onClick = { showTags = true }) {
-                                Text(stringResource(R.string.tags), color = Color.White)
-                            }
-                            androidx.compose.material3.TextButton(onClick = { showTrashConfirmation = true }) {
-                                Text(stringResource(R.string.delete_short), color = Color.White)
+                            BrowseIconButton(
+                                description = stringResource(R.string.tags),
+                                onClick = { showTags = true },
+                            ) { TagGlyph(Color.White, Modifier.size(24.dp)) }
+                            BrowseIconButton(
+                                description = stringResource(R.string.delete_short),
+                                onClick = { showTrashConfirmation = true },
+                            ) {
+                                Icon(Icons.Rounded.Delete, contentDescription = null, tint = Color.White)
                             }
                         }
                         IconButton(onClick = { showDetails = true }) {

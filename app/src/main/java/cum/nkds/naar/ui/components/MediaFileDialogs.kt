@@ -42,17 +42,25 @@ import cum.nkds.naar.ui.gallery.MediaFilesUiState
 
 @Composable
 internal fun MediaFileActionsMenu(
-    onMove: () -> Unit,
-    onCopy: () -> Unit,
+    onMove: (() -> Unit)? = null,
+    onCopy: (() -> Unit)? = null,
     enabled: Boolean = true,
     tint: Color = MaterialTheme.colorScheme.onSurface,
+    onSelectAll: (() -> Unit)? = null,
 ) {
     var expanded by remember { mutableStateOf(false) }
     IconButton(onClick = { expanded = true }, enabled = enabled) {
         Icon(Icons.Rounded.MoreVert, stringResource(R.string.media_file_actions), tint = tint)
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-            DropdownMenuItem(text = { Text(stringResource(R.string.move_to_folder)) }, onClick = { expanded = false; onMove() })
-            DropdownMenuItem(text = { Text(stringResource(R.string.copy_to_folder)) }, onClick = { expanded = false; onCopy() })
+            onSelectAll?.let { selectAll ->
+                DropdownMenuItem(text = { Text(stringResource(R.string.select_all)) }, onClick = { expanded = false; selectAll() })
+            }
+            onMove?.let { move ->
+                DropdownMenuItem(text = { Text(stringResource(R.string.move_to_folder)) }, onClick = { expanded = false; move() })
+            }
+            onCopy?.let { copy ->
+                DropdownMenuItem(text = { Text(stringResource(R.string.copy_to_folder)) }, onClick = { expanded = false; copy() })
+            }
         }
     }
 }

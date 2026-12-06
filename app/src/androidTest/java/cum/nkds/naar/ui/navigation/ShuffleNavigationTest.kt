@@ -132,7 +132,7 @@ class ShuffleNavigationTest {
         selectTab("Trash")
         openShuffle()
         assertEquals(trash.map { it.displayName }.toSet(), readViewerOrder(trash.size).toSet())
-        compose.onNodeWithText("Restore").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Restore").assertIsDisplayed()
     }
 
     @Test

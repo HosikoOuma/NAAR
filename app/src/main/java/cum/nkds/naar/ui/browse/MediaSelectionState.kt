@@ -22,6 +22,8 @@ class MediaSelectionState(initialKeys: Set<String> = emptySet()) {
         selectedKeys = if (key in selectedKeys) selectedKeys - key else selectedKeys + key
     }
 
+    fun selectAll(keys: Collection<String>) { selectedKeys = selectedKeys + keys }
+
     fun clear() { selectedKeys = emptySet() }
 
     internal fun retain(keys: Set<String>) { selectedKeys = selectedKeys.intersect(keys) }

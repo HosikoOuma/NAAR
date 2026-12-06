@@ -194,11 +194,11 @@ class MediaBrowseNavigationTest {
         chooseType("Photos only")
         awaitOrder("trash.jpg")
         thumbnail(photo).performClick()
-        compose.onNodeWithText("Restore").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Restore").assertIsDisplayed()
         restoration.emulateSavedInstanceStateRestore()
         awaitText("1 of 1", substring = true)
         compose.onNodeWithText(photo.displayName).assertIsDisplayed()
-        compose.onNodeWithText("Restore").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Restore").assertIsDisplayed()
         compose.onNodeWithContentDescription("Back").performClick()
         awaitOrder("trash.jpg")
     }

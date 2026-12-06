@@ -20,12 +20,14 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.Button
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.ButtonGroup
 import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.CircularWavyProgressIndicator
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearWavyProgressIndicator
@@ -242,11 +244,11 @@ internal fun VideoPage(
                     modifier = Modifier.padding(24.dp),
                 ) {
                     Text(stringResource(R.string.video_playback_error), color = Color.White)
-                    Button(onClick = {
+                    FilledIconButton(onClick = {
                         player.prepare()
                         wantsToPlay = true
                     }) {
-                        Text(stringResource(R.string.retry))
+                        Icon(Icons.Rounded.Refresh, contentDescription = stringResource(R.string.retry))
                     }
                 }
             } else if (buffering && controlsVisible && !inPictureInPicture) {
@@ -405,10 +407,7 @@ private fun VideoControls(
                             modifier = Modifier.weight(1f).height(64.dp)
                                 .animateWidth(interactions[index], compressionLimit = 8.dp),
                         ) {
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Icon(painterResource(icons[index]), contentDescription = null, modifier = Modifier.size(24.dp))
-                                Text(label, style = MaterialTheme.typography.labelMedium, maxLines = 1)
-                            }
+                            Icon(painterResource(icons[index]), contentDescription = label, modifier = Modifier.size(28.dp))
                         }
                     },
                     menuContent = { menuState ->

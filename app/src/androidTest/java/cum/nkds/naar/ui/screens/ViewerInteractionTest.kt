@@ -240,14 +240,14 @@ class ViewerInteractionTest {
             }
         }
 
-        compose.onNodeWithText("Delete").performTouchInput { click(center) }
+        compose.onNodeWithContentDescription("Delete").performTouchInput { click(center) }
         compose.onNodeWithText(
             "Move “${media.displayName}” to the trash? You can restore it later from the Trash tab.",
         ).assertIsDisplayed()
         compose.onNodeWithText("Cancel").performClick()
         compose.runOnIdle { assertNull(trashed) }
 
-        compose.onNodeWithText("Delete").performTouchInput { click(center) }
+        compose.onNodeWithContentDescription("Delete").performTouchInput { click(center) }
         compose.onNodeWithText("Move").performClick()
         compose.runOnIdle { assertEquals(media, trashed) }
     }
@@ -270,17 +270,17 @@ class ViewerInteractionTest {
             }
         }
 
-        compose.onNodeWithText("Restore").assertIsDisplayed().performClick()
+        compose.onNodeWithContentDescription("Restore").assertIsDisplayed().performClick()
         compose.runOnIdle { assertEquals(media, restored) }
 
-        compose.onNodeWithText("Delete").performClick()
+        compose.onNodeWithContentDescription("Delete").performClick()
         compose.onNodeWithText(
             "“${media.displayName}” will be permanently deleted and cannot be restored.",
         ).assertIsDisplayed()
         compose.onNodeWithText("Cancel").performClick()
         compose.runOnIdle { assertNull(permanentlyDeleted) }
 
-        compose.onNodeWithText("Delete").performClick()
+        compose.onNodeWithContentDescription("Delete").performClick()
         compose.onNodeWithText("Delete permanently").performClick()
         compose.runOnIdle { assertEquals(media, permanentlyDeleted) }
     }
@@ -303,7 +303,7 @@ class ViewerInteractionTest {
         }
 
         compose.onNodeWithText(first.displayName).assertIsDisplayed()
-        compose.onNodeWithText("Delete").performClick()
+        compose.onNodeWithContentDescription("Delete").performClick()
         compose.onNodeWithText("Delete permanently").performClick()
         compose.onNodeWithText(next.displayName).assertIsDisplayed()
     }
@@ -326,7 +326,7 @@ class ViewerInteractionTest {
         }
 
         compose.onNodeWithText(last.displayName).assertIsDisplayed()
-        compose.onNodeWithText("Delete").performClick()
+        compose.onNodeWithContentDescription("Delete").performClick()
         compose.onNodeWithText("Delete permanently").performClick()
         compose.onNodeWithText(previous.displayName).assertIsDisplayed()
     }
@@ -348,7 +348,7 @@ class ViewerInteractionTest {
 
         compose.onNode(hasContentDescription(selected.displayName) and hasClickAction()).performClick()
         compose.onNodeWithText(selected.displayName).assertIsDisplayed()
-        compose.onNodeWithText("Delete").performClick()
+        compose.onNodeWithContentDescription("Delete").performClick()
         compose.onNodeWithText("Move").performClick()
         compose.runOnIdle { assertEquals(selected, requestedMedia) }
         // A request alone must not change pages: Android can still cancel it.
@@ -364,7 +364,7 @@ class ViewerInteractionTest {
         }
 
         compose.onNodeWithText(items[expectedIndex].displayName).assertIsDisplayed()
-        compose.onNodeWithText("Restore").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Restore").assertDoesNotExist()
     }
 
     @Test
@@ -397,7 +397,7 @@ class ViewerInteractionTest {
         }
 
         compose.onNode(hasContentDescription(item.displayName) and hasClickAction()).performClick()
-        compose.onNodeWithText("Delete").performClick()
+        compose.onNodeWithContentDescription("Delete").performClick()
         compose.onNodeWithText("Move").performClick()
         compose.onNodeWithText("No photos or videos yet").assertIsDisplayed()
         compose.onNodeWithText("Gallery").assertIsDisplayed()
