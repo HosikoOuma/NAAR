@@ -1,3 +1,5 @@
 <resources>
     <color name="naar_icon_background">#000000</color>
+    <color name="naar_background">#FFFFFF</color>
+    <color name="naar_foreground">#000000</color>
 </resources>

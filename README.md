@@ -4,7 +4,7 @@ NAAR is a small Android photo and video gallery built with Jetpack Compose and M
 
 - Application ID: `cum.nkds.naar`
 - Minimum Android version: Android 12 (API 31)
-- UI: Jetpack Compose with dynamic colors on Android 12 and newer
+- UI: Jetpack Compose with monochrome light and dark themes and bundled Unbounded typography
 - Architecture: MVVM, StateFlow, and Compose Navigation
 - Language: English
 
