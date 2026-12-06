@@ -21,6 +21,7 @@ import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.viewinterop.AndroidView
 import cum.nkds.naar.R
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -94,6 +95,97 @@ class MediaZoomGestureTest {
         compose.runOnIdle { assertEquals(MediaTransform(), zoom.transform) }
         compose.onNodeWithTag("media").performTouchInput { swipeLeft() }
         compose.runOnIdle { assertEquals(1, pager.currentPage) }
+    }
+
+    @Test
+    fun doubleTapAnimatesTowardsTheTappedPointAndBackToFit() {
+        showViewer()
+        compose.mainClock.autoAdvance = false
+        try {
+            var focus = Offset.Zero
+            var viewportCenter = Offset.Zero
+            compose.onNodeWithTag("media").performTouchInput {
+                focus = Offset(width * 0.6f, centerY)
+                viewportCenter = center
+                doubleClick(focus)
+            }
+            compose.mainClock.advanceTimeBy(80)
+            compose.runOnIdle {
+                val frame = zoom.transform
+                assertTrue("Zoom should pass through intermediate scales", frame.scale > 1f && frame.scale < 3f)
+                assertEquals(
+                    "The tapped image point should stay under the finger",
+                    focus.x,
+                    viewportCenter.x + frame.x + (focus.x - viewportCenter.x) * frame.scale,
+                    0.5f,
+                )
+                assertEquals(0, pager.currentPage)
+            }
+            compose.mainClock.advanceTimeBy(2_000)
+            compose.runOnIdle { assertEquals(3f, zoom.transform.scale, 0f) }
+
+            compose.onNodeWithTag("media").performTouchInput { doubleClick(center) }
+            compose.mainClock.advanceTimeBy(80)
+            compose.runOnIdle {
+                assertTrue("Zooming out should also animate", zoom.transform.scale > 1f && zoom.transform.scale < 3f)
+                assertEquals(0, pager.currentPage)
+            }
+            compose.mainClock.advanceTimeBy(2_000)
+            compose.runOnIdle {
+                assertEquals(MediaTransform(), zoom.transform)
+                assertFalse(zoom.isZoomed)
+            }
+        } finally {
+            compose.mainClock.autoAdvance = true
+        }
+    }
+
+    @Test
+    fun panningInterruptsTheZoomAnimationAtItsVisibleScale() {
+        showViewer()
+        compose.mainClock.autoAdvance = false
+        try {
+            compose.onNodeWithTag("media").performTouchInput { doubleClick(center) }
+            compose.mainClock.advanceTimeBy(80)
+            var visibleScale = 1f
+            compose.runOnIdle {
+                visibleScale = zoom.transform.scale
+                assertTrue(visibleScale > 1f && visibleScale < 3f)
+            }
+            compose.onNodeWithTag("media").performTouchInput { swipeLeft() }
+            var panned = MediaTransform()
+            compose.runOnIdle {
+                panned = zoom.transform
+                assertEquals(visibleScale, panned.scale, 0.001f)
+                assertTrue("Panning should immediately move the enlarged media", panned.x < 0f)
+                assertEquals(0, pager.currentPage)
+            }
+            compose.mainClock.advanceTimeBy(2_000)
+            compose.runOnIdle { assertEquals("The old animation must not overwrite the drag", panned, zoom.transform) }
+        } finally {
+            compose.mainClock.autoAdvance = true
+        }
+    }
+
+    @Test
+    fun resettingDuringAnAnimationKeepsTheMediaAtFit() {
+        showViewer()
+        compose.mainClock.autoAdvance = false
+        try {
+            compose.onNodeWithTag("media").performTouchInput { doubleClick(center) }
+            compose.mainClock.advanceTimeBy(80)
+            compose.runOnIdle {
+                assertTrue(zoom.isZoomed)
+                zoom.reset()
+            }
+            compose.mainClock.advanceTimeBy(2_000)
+            compose.runOnIdle {
+                assertEquals(MediaTransform(), zoom.transform)
+                assertFalse(zoom.isZoomed)
+            }
+        } finally {
+            compose.mainClock.autoAdvance = true
+        }
     }
 
     @Test

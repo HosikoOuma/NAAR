@@ -1,5 +1,7 @@
 package cum.nkds.naar.ui.components
 
+import androidx.compose.animation.core.FiniteAnimationSpec
+import androidx.compose.animation.core.animate
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.calculateCentroid
@@ -8,11 +10,14 @@ import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.MotionScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -24,6 +29,11 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.util.lerp
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.job
+import kotlinx.coroutines.launch
 
 @Stable
 class MediaZoomState {
@@ -31,10 +41,19 @@ class MediaZoomState {
         private set
     private var viewport = MediaSize(0f, 0f)
     private var aspectRatio = 1f
-    val isZoomed: Boolean get() = transform.scale > 1f
+    private var animationJob: Job? = null
+    private var animationTarget by mutableStateOf<MediaTransform?>(null)
+    val isZoomed: Boolean get() = transform.scale > 1f || animationTarget != null
 
     fun reset() {
+        stopAnimation()
         transform = MediaTransform()
+    }
+
+    private fun stopAnimation() {
+        animationJob?.cancel()
+        animationJob = null
+        animationTarget = null
     }
 
     internal fun resize(size: IntSize) {
@@ -48,6 +67,7 @@ class MediaZoomState {
     }
 
     internal fun applyGesture(zoom: Float, pan: Offset, focus: Offset) {
+        stopAnimation()
         transform = transform.transformed(
             zoom = zoom,
             panX = pan.x,
@@ -57,6 +77,49 @@ class MediaZoomState {
             viewport = viewport,
             content = fittedMediaSize(viewport, aspectRatio),
         )
+    }
+
+    internal suspend fun animateDoubleTap(focus: Offset, animationSpec: FiniteAnimationSpec<Float>) {
+        val zoomIn = (animationTarget?.scale ?: transform.scale) <= 1f
+        stopAnimation()
+        val initial = transform
+        val target = if (zoomIn) initial.transformed(
+            zoom = 3f / initial.scale,
+            panX = 0f,
+            panY = 0f,
+            focusX = focus.x,
+            focusY = focus.y,
+            viewport = viewport,
+            content = fittedMediaSize(viewport, aspectRatio),
+        ) else MediaTransform()
+        val job = currentCoroutineContext().job
+        animationJob = job
+        animationTarget = target
+        try {
+            // A single spring keeps scale and translation in step around the tapped point.
+            animate(initialValue = 0f, targetValue = 1f, animationSpec = animationSpec) { progress, _ ->
+                val frame = MediaTransform(
+                    scale = lerp(initial.scale, target.scale, progress).coerceIn(1f, 5f),
+                    x = lerp(initial.x, target.x, progress),
+                    y = lerp(initial.y, target.y, progress),
+                )
+                transform = frame.transformed(
+                    zoom = 1f,
+                    panX = 0f,
+                    panY = 0f,
+                    focusX = viewport.width / 2f,
+                    focusY = viewport.height / 2f,
+                    viewport = viewport,
+                    content = fittedMediaSize(viewport, aspectRatio),
+                )
+            }
+            transform = target
+        } finally {
+            if (animationJob === job) {
+                animationJob = null
+                animationTarget = null
+            }
+        }
     }
 }
 
@@ -69,6 +132,8 @@ fun ZoomableMedia(
     content: @Composable (Modifier) -> Unit,
 ) {
     val currentOnTap by rememberUpdatedState(onTap)
+    val scope = rememberCoroutineScope()
+    val zoomAnimationSpec = remember { MotionScheme.expressive().slowSpatialSpec<Float>() }
     LaunchedEffect(state, aspectRatio) { state.updateAspectRatio(aspectRatio) }
 
     Box(
@@ -105,7 +170,7 @@ fun ZoomableMedia(
                 detectTapGestures(
                     onTap = { currentOnTap() },
                     onDoubleTap = { focus ->
-                        if (state.isZoomed) state.reset() else state.applyGesture(3f, Offset.Zero, focus)
+                        scope.launch { state.animateDoubleTap(focus, zoomAnimationSpec) }
                     },
                 )
             },
