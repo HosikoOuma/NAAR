@@ -55,9 +55,11 @@ import cum.nkds.naar.data.ImageDisplayInfo
 import cum.nkds.naar.data.mediaImageRequest
 import cum.nkds.naar.ui.components.MediaZoomState
 import cum.nkds.naar.ui.components.ViewerSystemBars
+import cum.nkds.naar.ui.components.rememberVideoPictureInPictureState
 import cum.nkds.naar.ui.components.MediaDetailsDialog
 import cum.nkds.naar.ui.components.rememberViewerColorMode
 import cum.nkds.naar.ui.components.TagDialog
+import cum.nkds.naar.ui.components.MediaFileActionsMenu
 import cum.nkds.naar.data.tags.Tag
 import java.text.DateFormat
 import java.util.Date
@@ -82,6 +84,8 @@ fun ViewerScreen(
     onMoveToTrash: (GalleryMedia) -> Unit = {},
     onRestoreFromTrash: (GalleryMedia) -> Unit = {},
     onDeleteTrashedMedia: (GalleryMedia) -> Unit = {},
+    onMoveMedia: (GalleryMedia) -> Unit = {},
+    onCopyMedia: (GalleryMedia) -> Unit = {},
 ) {
     val initialPage = mediaIndex.coerceIn(0, (media.size - 1).coerceAtLeast(0))
     val pagerState = rememberPagerState(
@@ -101,14 +105,16 @@ fun ViewerScreen(
     var showDetails by rememberSaveable(currentMedia?.key) { mutableStateOf(false) }
     var imageInfo by remember(currentMedia?.key) { mutableStateOf<ImageDisplayInfo?>(null) }
     val context = LocalContext.current
+    val pictureInPicture = rememberVideoPictureInPictureState()
+    val inPictureInPicture = pictureInPicture?.isActive == true
     val toggleControls = { controlsVisible = !controlsVisible }
 
-    ViewerSystemBars(controlsVisible = controlsVisible, isActive = isCurrentDestination)
+    ViewerSystemBars(controlsVisible = controlsVisible && !inPictureInPicture, isActive = isCurrentDestination)
     val colorModeRedraw = rememberViewerColorMode(imageInfo = imageInfo, isActive = isCurrentDestination)
-    if (showDetails && currentMedia != null) {
+    if (showDetails && currentMedia != null && !inPictureInPicture) {
         MediaDetailsDialog(media = currentMedia, imageInfo = imageInfo, onDismiss = { showDetails = false })
     }
-    if (showTags && currentMedia != null) {
+    if (showTags && currentMedia != null && !inPictureInPicture) {
         TagDialog(
             tags = tags, assigned = mediaTags[currentMedia.key].orEmpty(),
             onCreate = onCreateTag, onDismiss = { showTags = false },
@@ -116,7 +122,7 @@ fun ViewerScreen(
             onDelete = onDeleteTag,
         )
     }
-    if (showTrashConfirmation && currentMedia != null) {
+    if (showTrashConfirmation && currentMedia != null && !inPictureInPicture) {
         AlertDialog(
             onDismissRequest = { showTrashConfirmation = false },
             title = { Text(stringResource(R.string.move_to_trash)) },
@@ -134,7 +140,7 @@ fun ViewerScreen(
             },
         )
     }
-    if (showPermanentDeleteConfirmation && currentMedia?.isTrashed == true) {
+    if (showPermanentDeleteConfirmation && currentMedia?.isTrashed == true && !inPictureInPicture) {
         AlertDialog(
             onDismissRequest = { showPermanentDeleteConfirmation = false },
             title = { Text(stringResource(R.string.delete_permanently_title)) },
@@ -181,7 +187,7 @@ fun ViewerScreen(
                     state = pagerState,
                     modifier = Modifier.fillMaxSize(),
                     key = { page -> media[page].key },
-                    userScrollEnabled = !zoomState.isZoomed,
+                    userScrollEnabled = !zoomState.isZoomed && !inPictureInPicture,
                 ) { page ->
                     val item = media[page]
                     if (page == currentIndex) {
@@ -193,6 +199,7 @@ fun ViewerScreen(
                                     isActive = isCurrentDestination && !pagerState.isScrollInProgress && !showDetails,
                                     controlsVisible = controlsVisible,
                                     onTap = toggleControls,
+                                    pictureInPicture = pictureInPicture,
                                 )
                             } else {
                                 ImagePage(
@@ -227,7 +234,7 @@ fun ViewerScreen(
                 )
             }
         }
-        AnimatedVisibility(
+        if (!inPictureInPicture) AnimatedVisibility(
             visible = controlsVisible,
             enter = fadeIn(),
             exit = fadeOut(),
@@ -277,6 +284,13 @@ fun ViewerScreen(
                             Icon(
                                 imageVector = Icons.Rounded.Share,
                                 contentDescription = stringResource(R.string.share_photo),
+                                tint = Color.White,
+                            )
+                        }
+                        if (!currentMedia.isTrashed) {
+                            MediaFileActionsMenu(
+                                onMove = { onMoveMedia(currentMedia) },
+                                onCopy = { onCopyMedia(currentMedia) },
                                 tint = Color.White,
                             )
                         }

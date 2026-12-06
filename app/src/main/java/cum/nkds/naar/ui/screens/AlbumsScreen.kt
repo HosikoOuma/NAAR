@@ -15,7 +15,9 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -25,12 +27,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import cum.nkds.naar.R
+import cum.nkds.naar.NaarApplication
 import cum.nkds.naar.data.MediaAlbum
 import cum.nkds.naar.ui.browse.MediaBrowseState
 import cum.nkds.naar.ui.browse.rememberBrowseAlbums
@@ -38,6 +42,7 @@ import cum.nkds.naar.ui.browse.rememberMediaBrowseState
 import cum.nkds.naar.ui.components.FolderGlyph
 import cum.nkds.naar.ui.components.GridScrollbar
 import cum.nkds.naar.ui.components.MediaThumbnail
+import cum.nkds.naar.ui.components.rememberMediaBlurSettings
 import cum.nkds.naar.ui.components.MediaBrowseTopBar
 import cum.nkds.naar.ui.components.rememberBrowseScrollBehavior
 import cum.nkds.naar.ui.gallery.GalleryUiState
@@ -48,8 +53,11 @@ fun AlbumsScreen(
     onRequestPermission: () -> Unit,
     onAlbumClick: (MediaAlbum) -> Unit,
     browseState: MediaBrowseState = rememberMediaBrowseState(),
+    onCreateFolder: () -> Unit = {},
 ) {
     val visibleAlbums by rememberBrowseAlbums(uiState.albums, browseState.options)
+    val preferences = (LocalContext.current.applicationContext as NaarApplication).galleryPreferences
+    val blurSettings = rememberMediaBlurSettings(preferences)
     val scrollBehavior = rememberBrowseScrollBehavior()
     Column(modifier = Modifier.fillMaxSize().nestedScroll(scrollBehavior.nestedScrollConnection)) {
         MediaBrowseTopBar(
@@ -58,6 +66,14 @@ fun AlbumsScreen(
             enabled = uiState.hasPermission,
             scrollBehavior = scrollBehavior,
             albums = true,
+            actions = {
+                IconButton(onClick = onCreateFolder, enabled = uiState.hasPermission) {
+                    androidx.compose.material3.Icon(
+                        imageVector = androidx.compose.material.icons.Icons.Rounded.Add,
+                        contentDescription = stringResource(R.string.create_folder),
+                    )
+                }
+            },
         )
         Box(modifier = Modifier.weight(1f)) {
             val albums = visibleAlbums
@@ -84,7 +100,13 @@ fun AlbumsScreen(
                             verticalArrangement = Arrangement.spacedBy(20.dp),
                         ) {
                             items(albums, key = MediaAlbum::id) { album ->
-                                AlbumCard(album = album, onClick = { onAlbumClick(album) })
+                                AlbumCard(
+                                    album = album,
+                                    blurredCover = album.media.firstOrNull()?.let {
+                                        blurSettings.shouldBlur(it, folderCover = true)
+                                    } == true,
+                                    onClick = { onAlbumClick(album) },
+                                )
                             }
                         }
                         GridScrollbar(state = gridState)
@@ -96,7 +118,7 @@ fun AlbumsScreen(
 }
 
 @Composable
-private fun AlbumCard(album: MediaAlbum, onClick: () -> Unit) {
+private fun AlbumCard(album: MediaAlbum, blurredCover: Boolean, onClick: () -> Unit) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -110,10 +132,16 @@ private fun AlbumCard(album: MediaAlbum, onClick: () -> Unit) {
                 .aspectRatio(1.15f)
                 .clip(RoundedCornerShape(24.dp)),
         ) {
-            MediaThumbnail(
-                media = album.cover,
-                modifier = Modifier.fillMaxSize(),
-            )
+            val cover = album.media.firstOrNull()
+            if (cover != null) {
+                MediaThumbnail(media = cover, modifier = Modifier.fillMaxSize(), blurred = blurredCover)
+            } else {
+                Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+                    Box(contentAlignment = Alignment.Center) {
+                        FolderGlyph(MaterialTheme.colorScheme.onSurfaceVariant, Modifier.size(56.dp))
+                    }
+                }
+            }
             Surface(
                 modifier = Modifier
                     .align(Alignment.BottomEnd)

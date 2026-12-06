@@ -92,6 +92,13 @@ internal fun SelectableMediaTopBar(
                     onClick = { tagTargets = selected },
                     enabled = selected.isNotEmpty(),
                 ) { TagGlyph(it, Modifier.size(24.dp)) }
+                if (!permanentlyDelete) {
+                    MediaFileActionsMenu(
+                        onMove = { selectionActions.onMove(selected) },
+                        onCopy = { selectionActions.onCopy(selected) },
+                        enabled = selected.isNotEmpty(),
+                    )
+                }
             },
             windowInsets = WindowInsets(0.dp),
             scrollBehavior = scrollBehavior,

@@ -57,6 +57,7 @@ fun SearchScreen(
     onMediaClick: (List<GalleryMedia>, Int) -> Unit,
     browseState: MediaBrowseState = rememberMediaBrowseState(),
     selectionActions: MediaSelectionActions = MediaSelectionActions(),
+    onShuffleMedia: ((List<GalleryMedia>) -> Unit)? = null,
 ) {
     val focusManager = LocalFocusManager.current
     val name = query.trim()
@@ -164,7 +165,17 @@ fun SearchScreen(
                         modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 4.dp),
                     )
                     key(name, browseState.options) {
-                        MediaGrid(media = results, modifier = Modifier.weight(1f), selection = selection) { index ->
+                        MediaGrid(
+                            media = results,
+                            modifier = Modifier.weight(1f),
+                            selection = selection,
+                            onShuffleClick = onShuffleMedia?.let { shuffle ->
+                                {
+                                    focusManager.clearFocus()
+                                    shuffle(results)
+                                }
+                            },
+                        ) { index ->
                             focusManager.clearFocus()
                             onMediaClick(results, index)
                         }

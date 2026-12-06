@@ -10,6 +10,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import cum.nkds.naar.data.GalleryMedia
 import cum.nkds.naar.data.MediaAlbum
 import java.time.ZoneId
+import kotlin.random.Random
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -29,6 +30,7 @@ internal data class MediaBrowseRequest(
     val tagId: String?,
     val mediaTags: Map<String, Set<String>>,
     val zone: ZoneId,
+    val shuffleSeed: Long?,
 )
 
 internal data class CachedMedia(val request: MediaBrowseRequest, val results: List<GalleryMedia>)
@@ -42,12 +44,13 @@ internal fun rememberBrowseMedia(
     query: String? = null,
     tagId: String? = null,
     mediaTags: Map<String, Set<String>> = emptyMap(),
+    shuffleSeed: Long? = null,
 ): State<List<GalleryMedia>?> {
     val name = query?.trim()
     val zone = ZoneId.systemDefault()
     val cache: MediaBrowseCache = viewModel()
-    val request = remember(media, options, name, tagId, mediaTags, zone) {
-        MediaBrowseRequest(media, options, name, tagId, mediaTags, zone)
+    val request = remember(media, options, name, tagId, mediaTags, zone, shuffleSeed) {
+        MediaBrowseRequest(media, options, name, tagId, mediaTags, zone, shuffleSeed)
     }
     // Never leave click targets from an older filter or order on screen while rebuilding the list.
     val results = remember(request) {
@@ -58,7 +61,8 @@ internal fun rememberBrowseMedia(
         if (results.value != null) return@LaunchedEffect
         val filtered = withContext(Dispatchers.Default) {
             val context = currentCoroutineContext()
-            browseMedia(media, options, zone, name, tagId, mediaTags) { context.ensureActive() }
+            val sorted = browseMedia(media, options, zone, name, tagId, mediaTags) { context.ensureActive() }
+            if (shuffleSeed != null) sorted.shuffled(Random(shuffleSeed)) else sorted
         }
         cache.media = CachedMedia(request, filtered)
         results.value = filtered

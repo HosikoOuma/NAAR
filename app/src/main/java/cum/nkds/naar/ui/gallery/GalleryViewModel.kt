@@ -10,6 +10,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import cum.nkds.naar.NaarApplication
 import cum.nkds.naar.data.GalleryMedia
+import cum.nkds.naar.data.GalleryPreferences
 import cum.nkds.naar.data.MediaAccess
 import cum.nkds.naar.data.MediaCatalogue
 import cum.nkds.naar.data.MediaStoreRepository
@@ -34,6 +35,7 @@ class GalleryViewModel internal constructor(
     application: Application,
     private val repository: MediaCatalogue,
     private val tagRepository: TagRepository,
+    private val preferences: GalleryPreferences = (application as NaarApplication).galleryPreferences,
 ) : AndroidViewModel(application) {
     constructor(application: Application) : this(
         application, MediaStoreRepository(application), (application as NaarApplication).tagRepository,
@@ -60,7 +62,11 @@ class GalleryViewModel internal constructor(
         emit(TagProjection())
     }.flowOn(Dispatchers.Default)
 
-    val uiState = combine(_uiState, tagProjection, selectedTag, tagError) { state, tags, filter, error ->
+    private val visibleState = combine(_uiState, preferences.hiddenFolderIds, preferences.blurredFolderIds) { state, hiddenIds, blurredIds ->
+        state.withHiddenFolders(hiddenIds).copy(blurredFolderIds = blurredIds)
+    }.flowOn(Dispatchers.Default)
+
+    val uiState = combine(visibleState, tagProjection, selectedTag, tagError) { state, tags, filter, error ->
         val activeFilter = filter?.takeIf { id -> tags.tags.any { it.id == id } }
         state.copy(
             tags = tags.tags,
@@ -69,10 +75,20 @@ class GalleryViewModel internal constructor(
             visibleMedia = if (activeFilter == null) state.media else state.media.filter { activeFilter in tags.assignmentsByMedia[it.key].orEmpty() },
             tagError = error,
         )
-    }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), GalleryUiState())
+    }.flowOn(Dispatchers.Default).stateIn(
+        viewModelScope,
+        SharingStarted.WhileSubscribed(5_000),
+        GalleryUiState(
+            hiddenFolderIds = preferences.hiddenFolderIds.value,
+            blurredFolderIds = preferences.blurredFolderIds.value,
+        ),
+    )
 
     fun selectTag(id: String?) { selectedTag.value = id }
     fun clearTagError() { tagError.value = null }
+    fun setFolderHidden(folderId: String, hidden: Boolean) = preferences.setFolderHidden(folderId, hidden)
+    fun setFolderBlurred(folderId: String, blurred: Boolean) = preferences.setFolderBlurred(folderId, blurred)
+    fun invertHiddenFolders(folderIds: List<String>) = preferences.invertHiddenFolders(folderIds)
     fun createTag(name: String) = editTags { tagRepository.createTag(name) }
     fun deleteTag(id: String) = editTags {
         tagRepository.deleteTag(id)

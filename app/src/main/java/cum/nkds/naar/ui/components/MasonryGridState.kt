@@ -36,6 +36,8 @@ internal class MasonryGridState : ScrollableState {
 
     val maxScrollOffset: Int get() = ((layout?.contentHeight ?: 0) - viewportHeight).coerceAtLeast(0)
     val scrollViewportSize: Int get() = (viewportHeight - (layout?.padding ?: 0) * 2).coerceAtLeast(0)
+    val firstVisibleItemIndex: Int?
+        get() = layout?.visibleIndices(scrollOffset.roundToInt(), viewportHeight)?.firstOrNull()
     override val isScrollInProgress: Boolean get() = scrolling.isScrollInProgress
     override val canScrollForward: Boolean get() = scrollOffset < maxScrollOffset
     override val canScrollBackward: Boolean get() = scrollOffset > 0f

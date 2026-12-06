@@ -1,7 +1,9 @@
 package cum.nkds.naar.ui.screens
 
 import android.annotation.SuppressLint
+import android.graphics.Rect
 import android.view.LayoutInflater
+import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -25,6 +27,7 @@ import androidx.compose.material3.CircularWavyProgressIndicator
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
@@ -46,6 +49,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -66,20 +71,24 @@ import androidx.media3.ui.PlayerView
 import cum.nkds.naar.R
 import cum.nkds.naar.data.GalleryMedia
 import cum.nkds.naar.ui.components.MediaZoomState
+import cum.nkds.naar.ui.components.VideoPictureInPictureState
 import cum.nkds.naar.ui.components.ZoomableMedia
 import cum.nkds.naar.ui.components.formatMediaDuration
 import kotlinx.coroutines.delay
+import kotlin.math.min
+import kotlin.math.roundToInt
 
 @androidx.annotation.OptIn(UnstableApi::class)
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @SuppressLint("InflateParams") // AndroidView supplies the layout parameters and measures the view.
 @Composable
-fun VideoPage(
+internal fun VideoPage(
     media: GalleryMedia,
     zoomState: MediaZoomState,
     isActive: Boolean,
     controlsVisible: Boolean,
     onTap: () -> Unit,
+    pictureInPicture: VideoPictureInPictureState? = null,
 ) {
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
@@ -95,9 +104,11 @@ fun VideoPage(
     var aspectRatio by remember(media.key) {
         mutableFloatStateOf(if (media.height > 0) media.width.toFloat() / media.height else 1f)
     }
-    var resumed by remember(lifecycle) {
-        mutableStateOf(lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED))
-    }
+    var lifecycleState by remember(lifecycle) { mutableStateOf(lifecycle.currentState) }
+    val inPictureInPicture = pictureInPicture?.isActive == true
+    val playbackAllowed = lifecycleState.isAtLeast(Lifecycle.State.STARTED) &&
+        (lifecycleState.isAtLeast(Lifecycle.State.RESUMED) || inPictureInPicture)
+    var videoBounds by remember(media.key) { mutableStateOf<Rect?>(null) }
 
     val player = remember(context, media.key) {
         ExoPlayer.Builder(context).build().apply {
@@ -111,10 +122,12 @@ fun VideoPage(
         }
     }
 
-    DisposableEffect(lifecycle, player) {
+    DisposableEffect(lifecycle, player, pictureInPicture) {
         val observer = LifecycleEventObserver { _, _ ->
-            resumed = lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)
-            if (!resumed) player.pause()
+            lifecycleState = lifecycle.currentState
+            if (!lifecycleState.isAtLeast(Lifecycle.State.STARTED) ||
+                (!lifecycleState.isAtLeast(Lifecycle.State.RESUMED) && pictureInPicture?.isActive != true)
+            ) player.pause()
         }
         lifecycle.addObserver(observer)
         onDispose { lifecycle.removeObserver(observer) }
@@ -153,18 +166,37 @@ fun VideoPage(
         }
     }
 
-    LaunchedEffect(player, wantsToPlay, isActive, resumed) {
-        player.playWhenReady = wantsToPlay && isActive && resumed
+    LaunchedEffect(player, wantsToPlay, isActive, playbackAllowed) {
+        player.playWhenReady = wantsToPlay && isActive && playbackAllowed
     }
     LaunchedEffect(player, repeat) {
         player.repeatMode = if (repeat) Player.REPEAT_MODE_ONE else Player.REPEAT_MODE_OFF
     }
     LaunchedEffect(player, muted) { player.volume = if (muted) 0f else 1f }
-    LaunchedEffect(player, resumed, playing) {
-        while (resumed && playing) {
+    LaunchedEffect(player, playbackAllowed, playing) {
+        while (playbackAllowed && playing) {
             positionMs = player.currentPosition.coerceAtLeast(0L)
             delay(200)
         }
+    }
+
+    DisposableEffect(pictureInPicture, player, isActive) {
+        onDispose { if (isActive) pictureInPicture?.clearPlayback() }
+    }
+    LaunchedEffect(pictureInPicture, player, isActive, hasError, aspectRatio, videoBounds, wantsToPlay) {
+        if (isActive) {
+            if (hasError) {
+                pictureInPicture?.clearPlayback()
+            } else {
+                pictureInPicture?.updatePlayback(aspectRatio, videoBounds, wantsToPlay) {
+                    if (!wantsToPlay && player.playbackState == Player.STATE_ENDED) player.seekTo(0L)
+                    wantsToPlay = !wantsToPlay
+                }
+            }
+        }
+    }
+    LaunchedEffect(inPictureInPicture) {
+        if (inPictureInPicture) zoomState.reset()
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
@@ -184,13 +216,26 @@ fun VideoPage(
                     },
                     update = { view ->
                         view.contentDescription = media.displayName
-                        view.keepScreenOn = playing && isActive && resumed
+                        view.keepScreenOn = playing && isActive && playbackAllowed
                     },
                     onRelease = { view -> view.player = null },
-                    modifier = modifier,
+                    modifier = modifier.onGloballyPositioned { coordinates ->
+                        if (!inPictureInPicture) {
+                            val bounds = coordinates.boundsInWindow()
+                            val ratio = if (aspectRatio.isFinite() && aspectRatio > 0f) aspectRatio else 1f
+                            val width = min(bounds.width, bounds.height * ratio)
+                            val height = width / ratio
+                            val left = bounds.left + (bounds.width - width) / 2f
+                            val top = bounds.top + (bounds.height - height) / 2f
+                            videoBounds = Rect(
+                                left.roundToInt(), top.roundToInt(),
+                                (left + width).roundToInt(), (top + height).roundToInt(),
+                            )
+                        }
+                    },
                 )
             }
-            if (hasError && controlsVisible) {
+            if (hasError && controlsVisible && !inPictureInPicture) {
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -204,12 +249,12 @@ fun VideoPage(
                         Text(stringResource(R.string.retry))
                     }
                 }
-            } else if (buffering && controlsVisible) {
+            } else if (buffering && controlsVisible && !inPictureInPicture) {
                 CircularWavyProgressIndicator(color = Color.White, modifier = Modifier.size(48.dp))
             }
         }
 
-        AnimatedVisibility(
+        if (!inPictureInPicture) AnimatedVisibility(
             visible = controlsVisible,
             enter = fadeIn(),
             exit = fadeOut(),
@@ -239,6 +284,14 @@ fun VideoPage(
                     },
                     onRepeatChange = { repeat = it },
                     onMuteChange = { muted = it },
+                    onPictureInPicture = if (pictureInPicture?.isSupported == true && isActive) {
+                        {
+                            zoomState.reset()
+                            if (!pictureInPicture.enter()) {
+                                Toast.makeText(context, R.string.picture_in_picture_unavailable, Toast.LENGTH_LONG).show()
+                            }
+                        }
+                    } else null,
                 )
             }
         }
@@ -260,6 +313,7 @@ private fun VideoControls(
     onPlayChange: (Boolean) -> Unit,
     onRepeatChange: (Boolean) -> Unit,
     onMuteChange: (Boolean) -> Unit,
+    onPictureInPicture: (() -> Unit)?,
 ) {
     var scrubFraction by remember { mutableStateOf<Float?>(null) }
     val fraction = if (durationMs > 0L) (positionMs.toFloat() / durationMs).coerceIn(0f, 1f) else 0f
@@ -302,17 +356,32 @@ private fun VideoControls(
                 )
             },
         )
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             Text(
                 text = formatMediaDuration(scrubFraction?.let { (it * durationMs).toLong() } ?: positionMs),
                 color = Color.White,
                 style = MaterialTheme.typography.labelMedium,
             )
-            Text(
-                text = formatMediaDuration(durationMs),
-                color = Color.White.copy(alpha = 0.72f),
-                style = MaterialTheme.typography.labelMedium,
-            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = formatMediaDuration(durationMs),
+                    color = Color.White.copy(alpha = 0.72f),
+                    style = MaterialTheme.typography.labelMedium,
+                )
+                if (onPictureInPicture != null) {
+                    IconButton(onClick = onPictureInPicture, enabled = enabled) {
+                        Icon(
+                            painterResource(R.drawable.ic_picture_in_picture),
+                            contentDescription = stringResource(R.string.picture_in_picture),
+                            tint = Color.White,
+                        )
+                    }
+                }
+            }
         }
         ButtonGroup(
             modifier = Modifier.fillMaxWidth().padding(top = 12.dp),

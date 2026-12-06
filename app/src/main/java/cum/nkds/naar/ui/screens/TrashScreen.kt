@@ -31,6 +31,7 @@ fun TrashScreen(
     onMediaClick: (List<GalleryMedia>, Int) -> Unit,
     browseState: MediaBrowseState = rememberMediaBrowseState(),
     selectionActions: MediaSelectionActions = MediaSelectionActions(),
+    onShuffleMedia: ((List<GalleryMedia>) -> Unit)? = null,
 ) {
     val visibleMedia by rememberBrowseMedia(uiState.trashedMedia, browseState.options)
     val selection = rememberMediaSelectionState(
@@ -68,7 +69,11 @@ fun TrashScreen(
                 trash == null -> GalleryLoadingContent()
                 trash.isEmpty() -> EmptyFilteredMediaContent(browseState)
                 else -> key(browseState.options) {
-                    MediaGrid(media = trash, selection = selection) { index -> onMediaClick(trash, index) }
+                    MediaGrid(
+                        media = trash,
+                        selection = selection,
+                        onShuffleClick = onShuffleMedia?.let { shuffle -> { shuffle(trash) } },
+                    ) { index -> onMediaClick(trash, index) }
                 }
             }
         }

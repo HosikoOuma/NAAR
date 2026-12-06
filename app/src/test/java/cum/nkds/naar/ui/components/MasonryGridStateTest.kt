@@ -66,6 +66,22 @@ class MasonryGridStateTest {
     }
 
     @Test
+    fun firstVisibleItemIndexTracksTheGridScrollPosition() = runTest {
+        val layout = layout()
+        val state = MasonryGridState()
+        state.updateLayout(layout, keys, 1200)
+
+        assertEquals(layout.visibleIndices(0, 1200).first(), state.firstVisibleItemIndex)
+
+        state.scrollToItem(80)
+
+        assertEquals(
+            layout.visibleIndices(state.scrollOffset.toInt(), 1200).first(),
+            state.firstVisibleItemIndex,
+        )
+    }
+
+    @Test
     fun selectionHitTestingUsesActualMasonryBoundsAndScrollOffset() = runTest {
         val layout = layout(columns = 3)
         val state = MasonryGridState()

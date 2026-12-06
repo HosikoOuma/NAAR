@@ -89,9 +89,9 @@ internal fun browseAlbums(
     val filtered = albums.mapNotNull { album ->
         checkActive()
         val media = browseMedia(album.media, mediaOptions, zone, checkActive = checkActive)
-        media.takeIf { it.isNotEmpty() }?.let { album.copy(media = it) }
+        if (media.isNotEmpty() || (album.media.isEmpty() && !options.hasFilters)) album.copy(media = media) else null
     }
-    val byDate = compareByDescending<MediaAlbum> { it.cover.dateTaken }.thenBy { it.id }
+    val byDate = compareByDescending<MediaAlbum> { it.media.firstOrNull()?.dateTaken ?: Long.MIN_VALUE }.thenBy { it.id }
     val comparator = when (options.sort) {
         MediaSort.Date, MediaSort.Size -> byDate
         MediaSort.Name -> compareBy<MediaAlbum, String>(String.CASE_INSENSITIVE_ORDER) { it.name }.then(byDate)

@@ -19,7 +19,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
@@ -38,6 +40,8 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -56,7 +60,10 @@ import cum.nkds.naar.ui.components.BrowseIconButton
 import cum.nkds.naar.ui.components.GalleryGlyph
 import cum.nkds.naar.ui.components.GridScrollbar
 import cum.nkds.naar.ui.components.MasonryMediaGrid
+import cum.nkds.naar.ui.components.rememberMediaBlurSettings
+import cum.nkds.naar.ui.components.ScrollingMediaDateBubble
 import cum.nkds.naar.ui.components.SelectableMediaTopBar
+import cum.nkds.naar.ui.components.ShuffleGlyph
 import cum.nkds.naar.ui.components.rememberBrowseScrollBehavior
 import cum.nkds.naar.ui.components.rememberMasonryGridState
 import cum.nkds.naar.ui.gallery.GalleryUiState
@@ -70,6 +77,7 @@ fun GalleryScreen(
     onSelectTag: (String?) -> Unit = {},
     browseState: MediaBrowseState = rememberMediaBrowseState(),
     selectionActions: MediaSelectionActions = MediaSelectionActions(),
+    onShuffleMedia: ((List<GalleryMedia>) -> Unit)? = null,
 ) {
     val visibleMedia by rememberBrowseMedia(uiState.visibleMedia, browseState.options)
     val selection = rememberMediaSelectionState(
@@ -132,7 +140,11 @@ fun GalleryScreen(
                     media == null -> GalleryLoadingContent()
                     media.isEmpty() -> EmptyFilteredMediaContent(browseState)
                     else -> key(browseState.options, uiState.selectedTagId) {
-                        MediaGrid(media = media, selection = selection) { index -> onMediaClick(media, index) }
+                        MediaGrid(
+                            media = media,
+                            selection = selection,
+                            onShuffleClick = onShuffleMedia?.let { shuffle -> { shuffle(media) } },
+                        ) { index -> onMediaClick(media, index) }
                     }
                 }
             }
@@ -146,10 +158,13 @@ fun MediaGrid(
     modifier: Modifier = Modifier,
     preferences: GalleryPreferences = (LocalContext.current.applicationContext as NaarApplication).galleryPreferences,
     selection: MediaSelectionState? = null,
+    onShuffleClick: (() -> Unit)? = null,
     onMediaClick: (Int) -> Unit,
 ) {
     val gridState = rememberMasonryGridState()
     val columns by preferences.gridColumns.collectAsStateWithLifecycle()
+    val showShuffleButton by preferences.showShuffleButton.collectAsStateWithLifecycle()
+    val blurSettings = rememberMediaBlurSettings(preferences)
     val haptics = LocalHapticFeedback.current
     Box(
         modifier = modifier.fillMaxSize().pointerInput(gridState, preferences, haptics) {
@@ -184,11 +199,23 @@ fun MediaGrid(
             media = media,
             columns = columns,
             state = gridState,
+            blurSettings = blurSettings,
             modifier = Modifier.fillMaxSize(),
             selection = selection,
             onMediaClick = onMediaClick,
         )
+        ScrollingMediaDateBubble(media = media, state = gridState)
         GridScrollbar(state = gridState)
+        if (showShuffleButton && onShuffleClick != null && media.isNotEmpty() && selection?.isActive != true) {
+            val description = stringResource(R.string.shuffle_media)
+            FloatingActionButton(
+                onClick = onShuffleClick,
+                modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp)
+                    .semantics { contentDescription = description },
+            ) {
+                ShuffleGlyph(color = LocalContentColor.current, modifier = Modifier.size(24.dp))
+            }
+        }
     }
 }
 

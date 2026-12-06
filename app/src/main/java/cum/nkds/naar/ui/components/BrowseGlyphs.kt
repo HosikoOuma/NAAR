@@ -11,6 +11,31 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 
 @Composable
+internal fun ShuffleGlyph(color: Color, modifier: Modifier = Modifier) {
+    Canvas(modifier) {
+        val arrows = Path().apply {
+            moveTo(size.width * 0.12f, size.height * 0.24f)
+            lineTo(size.width * 0.28f, size.height * 0.24f)
+            cubicTo(size.width * 0.44f, size.height * 0.24f, size.width * 0.56f, size.height * 0.76f, size.width * 0.72f, size.height * 0.76f)
+            lineTo(size.width * 0.88f, size.height * 0.76f)
+            moveTo(size.width * 0.72f, size.height * 0.6f)
+            lineTo(size.width * 0.88f, size.height * 0.76f)
+            lineTo(size.width * 0.72f, size.height * 0.92f)
+            moveTo(size.width * 0.12f, size.height * 0.76f)
+            lineTo(size.width * 0.28f, size.height * 0.76f)
+            cubicTo(size.width * 0.34f, size.height * 0.76f, size.width * 0.39f, size.height * 0.68f, size.width * 0.43f, size.height * 0.6f)
+            moveTo(size.width * 0.57f, size.height * 0.4f)
+            cubicTo(size.width * 0.61f, size.height * 0.32f, size.width * 0.66f, size.height * 0.24f, size.width * 0.72f, size.height * 0.24f)
+            lineTo(size.width * 0.88f, size.height * 0.24f)
+            moveTo(size.width * 0.72f, size.height * 0.08f)
+            lineTo(size.width * 0.88f, size.height * 0.24f)
+            lineTo(size.width * 0.72f, size.height * 0.4f)
+        }
+        drawPath(arrows, color, style = Stroke(size.minDimension * 0.075f, cap = StrokeCap.Round, join = StrokeJoin.Round))
+    }
+}
+
+@Composable
 internal fun SortGlyph(color: Color, modifier: Modifier = Modifier) {
     Canvas(modifier) {
         for (index in 0..2) {

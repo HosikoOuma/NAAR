@@ -42,6 +42,7 @@ data class MediaAlbum(
     val id: String,
     val name: String,
     val media: List<GalleryMedia>,
+    val folder: MediaFolder? = media.firstOrNull()?.folderOrNull(),
 ) {
     val cover: GalleryMedia
         get() = media.first()

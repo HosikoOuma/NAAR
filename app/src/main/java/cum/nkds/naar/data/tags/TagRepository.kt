@@ -75,6 +75,24 @@ class TagRepository(val database: TagDatabase) {
         }
     }
 
+    /** Preserve assignments when an explicit move changes a file's path or MediaStore row. */
+    suspend fun relocate(source: IndexedMedia, destination: IndexedMedia) = withContext(Dispatchers.IO) {
+        val sourceIndex = MediaIndex(listOf(source), source.storeFingerprint)
+        database.withTransaction {
+            val candidates = LinkedHashMap<String, MediaReference>()
+            source.location?.let { location ->
+                dao.referencesAt(location.volume, location.folder, location.name).forEach { candidates[it.id] = it }
+            }
+            source.identity?.let { identity ->
+                dao.referencesByIdentity(identity.volume, identity.type, identity.id, identity.version, identity.generationAdded)
+                    .forEach { candidates[it.id] = it }
+            }
+            val updates = candidates.values.filter { sourceIndex.match(it)?.key == source.key }
+                .map { it.boundTo(destination) }
+            updates.chunked(400).forEach { dao.updateMedia(it) }
+        }
+    }
+
     suspend fun reconcile(index: MediaIndex) = withContext(Dispatchers.IO) {
         database.withTransaction {
             val updates = dao.media().mapNotNull { reference ->

@@ -54,6 +54,7 @@ internal fun MasonryMediaGrid(
     media: List<GalleryMedia>,
     columns: Int,
     state: MasonryGridState,
+    blurSettings: MediaBlurSettings,
     modifier: Modifier = Modifier,
     selection: MediaSelectionState? = null,
     onMediaClick: (Int) -> Unit,
@@ -90,7 +91,11 @@ internal fun MasonryMediaGrid(
                             }
                         } else Modifier),
                 ) {
-                    MediaThumbnail(media = media[index], modifier = Modifier.fillMaxSize())
+                    MediaThumbnail(
+                        media = media[index],
+                        modifier = Modifier.fillMaxSize(),
+                        blurred = blurSettings.shouldBlur(media[index]),
+                    )
                     if (selected) {
                         Box(Modifier.fillMaxSize()
                             .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.22f))

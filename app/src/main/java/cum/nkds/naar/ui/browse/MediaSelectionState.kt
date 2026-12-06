@@ -74,4 +74,6 @@ data class MediaSelectionActions(
     val onDelete: (List<GalleryMedia>) -> Unit = {},
     val onCreateTag: (String) -> Unit = {},
     val onSetTag: (List<GalleryMedia>, String, Boolean) -> Unit = { _, _, _ -> },
+    val onMove: (List<GalleryMedia>) -> Unit = {},
+    val onCopy: (List<GalleryMedia>) -> Unit = {},
 )

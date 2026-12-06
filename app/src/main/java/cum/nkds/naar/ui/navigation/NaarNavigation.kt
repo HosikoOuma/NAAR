@@ -9,10 +9,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.saveable.rememberSaveable
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import androidx.compose.ui.Modifier
 import androidx.navigation.NavType
@@ -24,7 +26,10 @@ import androidx.navigation.navArgument
 import cum.nkds.naar.ui.gallery.GalleryUiState
 import cum.nkds.naar.ui.screens.AlbumScreen
 import cum.nkds.naar.ui.screens.AlbumsScreen
+import cum.nkds.naar.ui.screens.BlurFoldersScreen
 import cum.nkds.naar.ui.screens.GalleryScreen
+import cum.nkds.naar.ui.screens.HiddenFoldersScreen
+import cum.nkds.naar.ui.screens.TagSettingsScreen
 import cum.nkds.naar.ui.screens.SearchScreen
 import cum.nkds.naar.ui.screens.ViewerScreen
 import cum.nkds.naar.ui.screens.SettingsScreen
@@ -36,6 +41,7 @@ import cum.nkds.naar.ui.browse.MediaSelectionActions
 import cum.nkds.naar.ui.browse.rememberBrowseMedia
 import cum.nkds.naar.ui.browse.rememberMediaBrowseState
 import java.util.Base64
+import kotlin.random.Random
 
 private object NaarRoute {
     const val Photos = "photos"
@@ -43,8 +49,11 @@ private object NaarRoute {
     const val Search = "search"
     const val Trash = "trash"
     const val Album = "album/{albumKey}?options={options}"
-    const val Viewer = "viewer/{mediaIndex}?albumKey={albumKey}&searchQuery={searchQuery}&options={options}&trash={trash}&tagId={tagId}"
+    const val Viewer = "viewer/{mediaIndex}?albumKey={albumKey}&searchQuery={searchQuery}&options={options}&trash={trash}&tagId={tagId}&shuffleSeed={shuffleSeed}"
     const val Settings = "settings"
+    const val HiddenFolders = "hidden-folders"
+    const val TagSettings = "tag-settings"
+    const val BlurFolders = "blur-folders"
 }
 
 @Composable
@@ -61,16 +70,48 @@ fun NaarNavigation(
     onTrashSelection: (List<GalleryMedia>) -> Unit = {},
     onDeleteTrashedSelection: (List<GalleryMedia>) -> Unit = {},
     onSetSelectionTag: (List<GalleryMedia>, String, Boolean) -> Unit = { _, _, _ -> },
+    onMoveMedia: (List<GalleryMedia>) -> Unit = {},
+    onCopyMedia: (List<GalleryMedia>) -> Unit = {},
+    onCreateFolder: () -> Unit = {},
+    onSetFolderHidden: (String, Boolean) -> Unit = { _, _ -> },
+    onSetFolderBlurred: (String, Boolean) -> Unit = { _, _ -> },
+    onInvertHiddenFolders: (List<String>) -> Unit = {},
 ) {
     val navController = rememberNavController()
     val selectionActions = MediaSelectionActions(
         onDelete = onTrashSelection,
         onCreateTag = onCreateTag,
         onSetTag = onSetSelectionTag,
+        onMove = onMoveMedia,
+        onCopy = onCopyMedia,
     )
     // Keep the viewer stable when removing the active filter's tag from its photo.
     var viewerMedia by remember { mutableStateOf<List<GalleryMedia>?>(null) }
     var availableViewerMedia by remember { mutableStateOf<List<GalleryMedia>?>(null) }
+    val scope = rememberCoroutineScope()
+    var isOpeningShuffle by remember { mutableStateOf(false) }
+    fun openShuffledViewer(
+        media: List<GalleryMedia>,
+        options: MediaBrowseOptions,
+        albumKey: String? = null,
+        searchQuery: String? = null,
+        trash: Boolean = false,
+        tagId: String? = null,
+    ) {
+        if (media.isEmpty() || isOpeningShuffle) return
+        isOpeningShuffle = true
+        val seed = Random.nextLong()
+        scope.launch {
+            try {
+                val shuffled = withContext(Dispatchers.Default) { media.shuffled(Random(seed)) }
+                viewerMedia = shuffled
+                availableViewerMedia = null
+                navController.navigate(viewerRoute(0, options, albumKey, searchQuery, trash, tagId, seed))
+            } finally {
+                isOpeningShuffle = false
+            }
+        }
+    }
     LaunchedEffect(viewerMedia, uiState.media, uiState.trashedMedia) {
         availableViewerMedia = withContext(Dispatchers.Default) {
             val available = (uiState.media + uiState.trashedMedia).associateBy { it.key }
@@ -89,7 +130,10 @@ fun NaarNavigation(
         else -> NaarRoute.Photos
     }
     val onSelectTab: (String) -> Unit = { route ->
-        if (route != selectedTab || currentRoute == NaarRoute.Settings) {
+        if (route == selectedTab && (currentRoute == NaarRoute.Settings || currentRoute == NaarRoute.HiddenFolders || currentRoute == NaarRoute.TagSettings || currentRoute == NaarRoute.BlurFolders)) {
+            // Return directly so tab restoration does not reopen the settings just popped.
+            navController.popBackStack(NaarRoute.Photos, inclusive = false)
+        } else if (route != selectedTab) {
             navController.navigate(route) {
                 popUpTo(NaarRoute.Photos) { saveState = true }
                 launchSingleTop = true
@@ -155,6 +199,9 @@ fun NaarNavigation(
                     onSettings = { navController.navigate(NaarRoute.Settings) },
                     onSelectTag = onSelectTag,
                     selectionActions = selectionActions,
+                    onShuffleMedia = { media ->
+                        openShuffledViewer(media, browseState.options, tagId = uiState.selectedTagId)
+                    },
                 )
             }
         }
@@ -166,6 +213,7 @@ fun NaarNavigation(
                     uiState = uiState,
                     onRequestPermission = onRequestPermission,
                     browseState = browseState,
+                    onCreateFolder = onCreateFolder,
                     onAlbumClick = { album ->
                         navController.navigate("album/${albumKey(album.id)}?options=${Uri.encode(browseState.options.forMedia().encode())}")
                     },
@@ -189,6 +237,9 @@ fun NaarNavigation(
                         availableViewerMedia = null
                         navController.navigate(viewerRoute(index, browseState.options, searchQuery = query.trim()))
                     },
+                    onShuffleMedia = { results ->
+                        openShuffledViewer(results, browseState.options, searchQuery = query.trim())
+                    },
                 )
             }
         }
@@ -206,6 +257,9 @@ fun NaarNavigation(
                         availableViewerMedia = null
                         navController.navigate(viewerRoute(index, browseState.options, trash = true))
                     },
+                    onShuffleMedia = { media ->
+                        openShuffledViewer(media, browseState.options, trash = true)
+                    },
                 )
             }
         }
@@ -213,9 +267,48 @@ fun NaarNavigation(
         composable(NaarRoute.Settings) {
             BrowseScaffold(selectedTab = NaarRoute.Photos, onSelectTab = onSelectTab) {
                 SettingsScreen(
+                    onBack = { navController.navigateUp() },
+                    onHiddenFolders = { navController.navigate(NaarRoute.HiddenFolders) },
+                    onTags = { navController.navigate(NaarRoute.TagSettings) },
+                    onBlurFolders = { navController.navigate(NaarRoute.BlurFolders) },
+                )
+            }
+        }
+
+        composable(NaarRoute.HiddenFolders) {
+            BrowseScaffold(selectedTab = NaarRoute.Photos, onSelectTab = onSelectTab) {
+                HiddenFoldersScreen(
+                    folders = uiState.availableFolders,
+                    hiddenFolderIds = uiState.hiddenFolderIds,
+                    isLoading = uiState.isLoading || uiState.isLoadingAlbums || uiState.isLoadingTrash,
+                    hasError = uiState.hasError || uiState.hasTrashError,
+                    hasPermission = uiState.hasPermission,
+                    canRequestMoreMedia = uiState.canRequestMoreMedia,
+                    onSetFolderHidden = onSetFolderHidden,
+                    onInvertSelection = { onInvertHiddenFolders(uiState.availableFolders.map { it.id }) },
+                    onRequestPermission = onRequestPermission,
+                    onBack = { navController.navigateUp() },
+                )
+            }
+        }
+
+        composable(NaarRoute.TagSettings) {
+            BrowseScaffold(selectedTab = NaarRoute.Photos, onSelectTab = onSelectTab) {
+                TagSettingsScreen(
                     tags = uiState.tags,
                     onCreateTag = onCreateTag,
                     onDeleteTag = onDeleteTag,
+                    onBack = { navController.navigateUp() },
+                )
+            }
+        }
+
+        composable(NaarRoute.BlurFolders) {
+            BrowseScaffold(selectedTab = NaarRoute.Photos, onSelectTab = onSelectTab) {
+                BlurFoldersScreen(
+                    folders = uiState.availableFolders,
+                    blurredFolderIds = uiState.blurredFolderIds,
+                    onSetFolderBlurred = onSetFolderBlurred,
                     onBack = { navController.navigateUp() },
                 )
             }
@@ -247,6 +340,9 @@ fun NaarNavigation(
                             )
                         }
                     },
+                    onShuffleMedia = { media ->
+                        album?.let { openShuffledViewer(media, browseState.options, albumKey = albumKey(it.id)) }
+                    },
                 )
             }
         }
@@ -268,6 +364,7 @@ fun NaarNavigation(
                 navArgument("options") { type = NavType.StringType; nullable = true; defaultValue = null },
                 navArgument("trash") { type = NavType.BoolType; defaultValue = false },
                 navArgument("tagId") { type = NavType.StringType; nullable = true; defaultValue = null },
+                navArgument("shuffleSeed") { type = NavType.StringType; nullable = true; defaultValue = null },
             ),
         ) { entry ->
             val albumKey = entry.arguments?.getString("albumKey")
@@ -284,6 +381,7 @@ fun NaarNavigation(
                     query = searchQuery,
                     tagId = entry.arguments?.getString("tagId"),
                     mediaTags = uiState.mediaTags,
+                    shuffleSeed = entry.arguments?.getString("shuffleSeed")?.toLongOrNull(),
                 ).value
             } else null
             val media = if (!uiState.hasPermission) emptyList() else availableViewerMedia ?: viewerMedia ?: restoredMedia.orEmpty()
@@ -303,6 +401,8 @@ fun NaarNavigation(
                     onMoveToTrash = onTrashMedia,
                     onRestoreFromTrash = onRestoreMedia,
                     onDeleteTrashedMedia = onDeleteTrashedMedia,
+                    onMoveMedia = { onMoveMedia(listOf(it)) },
+                    onCopyMedia = { onCopyMedia(listOf(it)) },
                 )
             }
         }
@@ -318,12 +418,14 @@ private fun viewerRoute(
     searchQuery: String? = null,
     trash: Boolean = false,
     tagId: String? = null,
+    shuffleSeed: Long? = null,
 ): String = buildString {
     append("viewer/$index?options=${Uri.encode(options.encode())}")
     if (albumKey != null) append("&albumKey=${Uri.encode(albumKey)}")
     if (searchQuery != null) append("&searchQuery=${Uri.encode(searchQuery)}")
     if (trash) append("&trash=true")
     if (tagId != null) append("&tagId=${Uri.encode(tagId)}")
+    if (shuffleSeed != null) append("&shuffleSeed=$shuffleSeed")
 }
 
 private fun albumKey(id: String): String =

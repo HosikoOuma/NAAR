@@ -19,6 +19,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -29,15 +30,15 @@ import cum.nkds.naar.data.mediaImageRequest
 import java.util.Locale
 
 @Composable
-fun MediaThumbnail(media: GalleryMedia, modifier: Modifier = Modifier) {
+fun MediaThumbnail(media: GalleryMedia, modifier: Modifier = Modifier, blurred: Boolean = false) {
     val context = LocalContext.current
     val request = remember(context, media) { mediaImageRequest(context, media, animate = false) }
     Box(modifier = modifier.background(MaterialTheme.colorScheme.surfaceContainerHigh)) {
         AsyncImage(
             model = request,
-            contentDescription = media.displayName,
+            contentDescription = media.displayName.takeUnless { blurred },
             contentScale = ContentScale.Crop,
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier.fillMaxSize().then(if (blurred) Modifier.blur(24.dp) else Modifier),
         )
         if (media.mimeType.equals("image/gif", ignoreCase = true)) {
             Text(

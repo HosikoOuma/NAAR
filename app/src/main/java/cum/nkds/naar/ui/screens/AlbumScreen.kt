@@ -29,6 +29,7 @@ fun AlbumScreen(
     onMediaClick: (List<GalleryMedia>, Int) -> Unit,
     browseState: MediaBrowseState = rememberMediaBrowseState(),
     selectionActions: MediaSelectionActions = MediaSelectionActions(),
+    onShuffleMedia: ((List<GalleryMedia>) -> Unit)? = null,
 ) {
     val visibleMedia by rememberBrowseMedia(album?.media.orEmpty(), browseState.options)
     val selection = rememberMediaSelectionState(
@@ -53,9 +54,17 @@ fun AlbumScreen(
                 uiState.isLoading && album == null -> GalleryLoadingContent()
                 !uiState.hasPermission || album == null -> GalleryMessage(stringResource(R.string.album_unavailable))
                 media == null -> GalleryLoadingContent()
+                album.media.isEmpty() && !browseState.options.hasFilters -> EmptyGalleryContent(
+                    title = stringResource(R.string.empty_folder_title),
+                    message = stringResource(R.string.empty_folder_message),
+                )
                 media.isEmpty() -> EmptyFilteredMediaContent(browseState)
                 else -> key(browseState.options) {
-                    MediaGrid(media = media, selection = selection) { index -> onMediaClick(media, index) }
+                    MediaGrid(
+                        media = media,
+                        selection = selection,
+                        onShuffleClick = onShuffleMedia?.let { shuffle -> { shuffle(media) } },
+                    ) { index -> onMediaClick(media, index) }
                 }
             }
         }
