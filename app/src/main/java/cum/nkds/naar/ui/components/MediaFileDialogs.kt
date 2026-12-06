@@ -2,6 +2,7 @@ package cum.nkds.naar.ui.components
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -13,8 +14,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.MoreVert
 import cum.nkds.naar.ui.glass.LiquidAlertDialog as AlertDialog
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
+import cum.nkds.naar.ui.glass.LiquidDropdownMenu as DropdownMenu
+import cum.nkds.naar.ui.glass.LiquidDropdownMenuItem as DropdownMenuItem
 import androidx.compose.material3.Icon
 import cum.nkds.naar.ui.glass.LiquidIconButton as IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -50,8 +51,10 @@ internal fun MediaFileActionsMenu(
     onSelectAll: (() -> Unit)? = null,
 ) {
     var expanded by remember { mutableStateOf(false) }
-    IconButton(onClick = { expanded = true }, enabled = enabled, surfaceColor = surfaceColor) {
-        Icon(Icons.Rounded.MoreVert, stringResource(R.string.media_file_actions), tint = tint)
+    Box {
+        IconButton(onClick = { expanded = true }, enabled = enabled, surfaceColor = surfaceColor) {
+            Icon(Icons.Rounded.MoreVert, stringResource(R.string.media_file_actions), tint = tint)
+        }
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
             onSelectAll?.let { selectAll ->
                 DropdownMenuItem(text = { Text(stringResource(R.string.select_all)) }, onClick = { expanded = false; selectAll() })

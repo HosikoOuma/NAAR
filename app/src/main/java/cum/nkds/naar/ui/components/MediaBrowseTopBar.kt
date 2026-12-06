@@ -16,8 +16,8 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DateRange
 import androidx.compose.material3.DatePicker
 import cum.nkds.naar.ui.glass.LiquidDatePickerDialog as DatePickerDialog
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
+import cum.nkds.naar.ui.glass.LiquidDropdownMenu as DropdownMenu
+import cum.nkds.naar.ui.glass.LiquidDropdownMenuItem as DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -109,15 +109,20 @@ internal fun MediaBrowseTopBar(
                         DropdownMenuItem(
                             text = { Text(sortLabel(sort)) },
                             onClick = { state.options = options.copy(sort = sort); sortMenu = false },
+                            selected = sort == options.sort,
                             trailingIcon = { if (sort == options.sort) Icon(Icons.Rounded.Check, null) },
                         )
                     }
                     DropdownMenuItem(
                         text = { Text(stringResource(R.string.reverse_order)) },
                         onClick = { state.options = options.copy(reversed = !options.reversed); sortMenu = false },
+                        selected = options.reversed,
                         trailingIcon = { if (options.reversed) Icon(Icons.Rounded.Check, null) },
                     )
-                    HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
+                    HorizontalDivider(
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.10f),
+                    )
                     Text(
                         text = stringResource(R.string.filter_media_type),
                         modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
@@ -128,10 +133,14 @@ internal fun MediaBrowseTopBar(
                         DropdownMenuItem(
                             text = { Text(kindLabel(kind)) },
                             onClick = { state.options = options.copy(kind = kind); sortMenu = false },
+                            selected = kind == options.kind,
                             trailingIcon = { if (kind == options.kind) Icon(Icons.Rounded.Check, null) },
                         )
                     }
-                    HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
+                    HorizontalDivider(
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.10f),
+                    )
                     DropdownMenuItem(
                         text = {
                             Text(
