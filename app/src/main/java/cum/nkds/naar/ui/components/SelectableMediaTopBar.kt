@@ -60,14 +60,16 @@ internal fun SelectableMediaTopBar(
     // Dialogs keep their original targets even if assigning a tag changes the visible collection.
     var tagTargets by remember { mutableStateOf<List<GalleryMedia>?>(null) }
     var deleteTargets by remember { mutableStateOf<List<GalleryMedia>?>(null) }
+    var infoTargets by remember { mutableStateOf<List<GalleryMedia>?>(null) }
     LaunchedEffect(uiState.hasPermission) {
         if (!uiState.hasPermission) {
             selection.clear()
             tagTargets = null
             deleteTargets = null
+            infoTargets = null
         }
     }
-    BackHandler(selection.isActive && tagTargets == null && deleteTargets == null) { selection.clear() }
+    BackHandler(selection.isActive && tagTargets == null && deleteTargets == null && infoTargets == null) { selection.clear() }
     if (selection.isActive) {
         LargeTopAppBar(
             title = { Text(stringResource(R.string.selected_media_count, selection.selectedKeys.size), maxLines = 1) },
@@ -97,6 +99,7 @@ internal fun SelectableMediaTopBar(
                     onCopy = if (permanentlyDelete) null else ({ selectionActions.onCopy(selected) }),
                     enabled = selected.isNotEmpty(),
                     onSelectAll = { selection.selectAll(mediaByKey.keys) },
+                    onInfo = { infoTargets = selected },
                 )
             },
             windowInsets = WindowInsets(0.dp),
@@ -108,6 +111,13 @@ internal fun SelectableMediaTopBar(
         )
     } else {
         MediaBrowseTopBar(title, state, enabled, scrollBehavior, onBack = onBack, actions = actions)
+    }
+    infoTargets?.takeIf { it.isNotEmpty() }?.let { targets ->
+        if (targets.size == 1) {
+            MediaDetailsSheet(media = targets.single(), onDismiss = { infoTargets = null })
+        } else {
+            MediaSizeDialog(media = targets, onDismiss = { infoTargets = null })
+        }
     }
     tagTargets?.let { targets ->
         val assignments = targets.map { uiState.mediaTags[it.key].orEmpty() }

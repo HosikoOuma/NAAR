@@ -1,5 +1,6 @@
 package cum.nkds.naar.ui.screens
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -21,6 +22,7 @@ import cum.nkds.naar.ui.browse.rememberMediaSelectionState
 import cum.nkds.naar.ui.browse.rememberBrowseMedia
 import cum.nkds.naar.ui.browse.rememberMediaBrowseState
 import cum.nkds.naar.ui.components.SelectableMediaTopBar
+import cum.nkds.naar.ui.components.mediaSizeText
 import cum.nkds.naar.ui.components.rememberBrowseScrollBehavior
 import cum.nkds.naar.ui.gallery.GalleryUiState
 
@@ -50,12 +52,22 @@ fun TrashScreen(
             selectionActions = selectionActions,
             permanentlyDelete = true,
         )
-        Text(
-            text = stringResource(R.string.trash_description),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        Column(
             modifier = Modifier.padding(start = 16.dp, top = 4.dp, end = 16.dp, bottom = 8.dp),
-        )
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            if (uiState.hasPermission && !uiState.isLoadingTrash && !uiState.hasTrashError && uiState.trashedMedia.isNotEmpty()) {
+                Text(
+                    text = stringResource(R.string.trash_space_to_free, mediaSizeText(uiState.trashedMedia)),
+                    style = MaterialTheme.typography.titleSmall,
+                )
+            }
+            Text(
+                text = stringResource(R.string.trash_description),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
         Box(modifier = Modifier.weight(1f)) {
             val trash = visibleMedia
             when {

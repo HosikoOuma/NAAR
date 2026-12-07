@@ -138,7 +138,10 @@ class MediaFileActionsTest {
         } }
         waitForMedia()
         compose.onNodeWithContentDescription(trashed.displayName).performSemanticsAction(SemanticsActions.OnLongClick) { it() }
-        compose.onNodeWithContentDescription("File actions").assertDoesNotExist()
+        compose.onNodeWithContentDescription("File actions").performClick()
+        compose.onNodeWithText("Info").assertIsDisplayed()
+        compose.onNodeWithText("Move to folder").assertDoesNotExist()
+        compose.onNodeWithText("Copy to folder").assertDoesNotExist()
     }
 
     @Test fun viewerOffersMoveAndCopyForTheCurrentFile() {

@@ -34,6 +34,8 @@
     <string name="select_all">Select all</string>
     <string name="clear_selection">Clear selection</string>
     <string name="selected_media_count">Selected: %1$d</string>
+    <string name="media_info_action">Info</string>
+    <string name="media_size_at_least">At least %1$s</string>
     <plurals name="move_selected_to_trash_confirmation">
         <item quantity="one">Move %1$d item to the trash? You can restore it later from the Trash tab.</item>
         <item quantity="other">Move %1$d items to the trash? You can restore them later from the Trash tab.</item>
@@ -280,6 +282,7 @@
     </plurals>
 
     <string name="trash_description">Open a photo or video to restore it or permanently delete it.</string>
+    <string name="trash_space_to_free">Emptying the trash will free: %1$s</string>
     <string name="empty_trash_title">Trash is empty</string>
     <string name="empty_trash_message">Photos and videos you move to the trash will appear here.</string>
     <string name="trash_load_error">Could not load the trash. Try reopening this screen.</string>

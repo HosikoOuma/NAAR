@@ -33,6 +33,8 @@
     <string name="select_all">Выбрать всё</string>
     <string name="clear_selection">Снять выделение</string>
     <string name="selected_media_count">Выбрано: %1$d</string>
+    <string name="media_info_action">Информация</string>
+    <string name="media_size_at_least">Не менее %1$s</string>
     <plurals name="move_selected_to_trash_confirmation">
         <item quantity="one">Переместить %1$d файл в корзину? Его можно будет восстановить на вкладке «Корзина».</item>
         <item quantity="few">Переместить %1$d файла в корзину? Их можно будет восстановить на вкладке «Корзина».</item>
@@ -283,6 +285,7 @@
     </plurals>
 
     <string name="trash_description">Откройте фото или видео, чтобы восстановить его или удалить навсегда.</string>
+    <string name="trash_space_to_free">При очистке корзины освободится: %1$s</string>
     <string name="empty_trash_title">Корзина пуста</string>
     <string name="empty_trash_message">Здесь появятся фото и видео, которые вы переместите в корзину.</string>
     <string name="trash_load_error">Не удалось загрузить корзину. Попробуйте открыть этот экран снова.</string>
