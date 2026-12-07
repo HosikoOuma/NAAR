@@ -1,13 +1,11 @@
 package cum.nkds.naar
 
-import android.Manifest
 import android.app.Activity
 import android.content.Intent
 import android.net.Uri
 import android.provider.DocumentsContract
-import android.os.Build
 import android.os.Bundle
-import androidx.activity.ComponentActivity
+import androidx.appcompat.app.AppCompatActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -20,16 +18,17 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import cum.nkds.naar.ui.glass.LiquidAlertDialog as AlertDialog
 import androidx.compose.material3.Text
 import cum.nkds.naar.ui.glass.LiquidTextButton as TextButton
 import android.provider.MediaStore
 import android.widget.Toast
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.viewmodel.compose.viewModel
 import cum.nkds.naar.ui.gallery.GalleryViewModel
+import cum.nkds.naar.data.MediaAccess
 import cum.nkds.naar.data.readMediaAccess
 import cum.nkds.naar.data.GalleryMedia
 import cum.nkds.naar.data.MediaFolder
@@ -38,11 +37,12 @@ import cum.nkds.naar.ui.components.MediaFileDialogs
 import cum.nkds.naar.ui.gallery.MediaFilesViewModel
 import cum.nkds.naar.ui.gallery.albumsWithCreatedFolders
 import cum.nkds.naar.ui.navigation.NaarNavigation
+import cum.nkds.naar.ui.onboarding.MediaPermissionGate
 import cum.nkds.naar.ui.theme.NaarTheme
 import cum.nkds.naar.ui.updates.AppUpdateHost
 import cum.nkds.naar.ui.updates.AppUpdateViewModel
 
-class MainActivity : ComponentActivity() {
+class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -56,6 +56,13 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 private fun NaarApp() {
+    MediaPermissionGate { mediaAccess, onRequestPermission ->
+        NaarGalleryApp(mediaAccess, onRequestPermission)
+    }
+}
+
+@Composable
+private fun NaarGalleryApp(mediaAccess: MediaAccess, onRequestPermission: () -> Unit) {
     val context = LocalContext.current
     val galleryViewModel: GalleryViewModel = viewModel()
     val uiState by galleryViewModel.uiState.collectAsStateWithLifecycle()
@@ -77,14 +84,7 @@ private fun NaarApp() {
         )).distinctBy(MediaFolder::key).filterNot { it.key in uiState.hiddenFolderIds }
             .sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.relativePath })
     }
-    var mediaAccess by remember { mutableStateOf(readMediaAccess(context)) }
     var mediaRequests by remember { mutableStateOf<List<MediaStoreAction>>(emptyList()) }
-
-    val permissionLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.RequestMultiplePermissions(),
-    ) {
-        mediaAccess = readMediaAccess(context)
-    }
 
     val mediaStoreRequestLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.StartIntentSenderForResult(),
@@ -162,21 +162,16 @@ private fun NaarApp() {
         }
     }
 
-    LaunchedEffect(mediaAccess) {
-        galleryViewModel.onPermissionChanged(mediaAccess)
-    }
-
-    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
-        val access = readMediaAccess(context)
-        mediaAccess = access
-        galleryViewModel.onAppResumed(access)
+    LifecycleResumeEffect(mediaAccess) {
+        galleryViewModel.onAppResumed(readMediaAccess(context))
+        onPauseOrDispose { }
     }
 
     uiState.tagError?.let { message ->
         AlertDialog(
             onDismissRequest = galleryViewModel::clearTagError,
             text = { Text(message) },
-            confirmButton = { TextButton(onClick = galleryViewModel::clearTagError) { Text("OK") } },
+            confirmButton = { TextButton(onClick = galleryViewModel::clearTagError) { Text(stringResource(android.R.string.ok)) } },
         )
     }
 
@@ -186,9 +181,7 @@ private fun NaarApp() {
         onDeleteTag = galleryViewModel::deleteTag,
         onSetTag = galleryViewModel::setTag,
         onSelectTag = galleryViewModel::selectTag,
-        onRequestPermission = {
-            permissionLauncher.launch(mediaReadPermissions())
-        },
+        onRequestPermission = onRequestPermission,
         onTrashMedia = { media -> updateTrashedMedia(listOf(media), true) },
         onRestoreMedia = { media -> updateTrashedMedia(listOf(media), false) },
         onDeleteTrashedMedia = { permanentlyDeleteMedia(listOf(it)) },
@@ -220,17 +213,3 @@ private fun NaarApp() {
 }
 
 private data class MediaStoreAction(val media: List<GalleryMedia>, val trashed: Boolean?)
-
-private fun mediaReadPermissions(): Array<String> = when {
-    Build.VERSION.SDK_INT >= 34 -> arrayOf(
-        Manifest.permission.READ_MEDIA_IMAGES,
-        Manifest.permission.READ_MEDIA_VIDEO,
-        Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED,
-    )
-
-    Build.VERSION.SDK_INT >= 33 -> arrayOf(
-        Manifest.permission.READ_MEDIA_IMAGES,
-        Manifest.permission.READ_MEDIA_VIDEO,
-    )
-    else -> arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE)
-}

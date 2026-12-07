@@ -45,6 +45,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -75,10 +76,11 @@ internal fun MediaBrowseTopBar(
     var datePicker by rememberSaveable { mutableStateOf(false) }
     val options = state.options
     val focusManager = LocalFocusManager.current
-    val sorts = if (albums) listOf(MediaSort.Date, MediaSort.Name, MediaSort.Count)
-    else listOf(MediaSort.Date, MediaSort.Name, MediaSort.Size)
+    val sorts = if (albums) listOf(MediaSort.DateAdded, MediaSort.Date, MediaSort.Name, MediaSort.Count)
+    else listOf(MediaSort.DateAdded, MediaSort.Date, MediaSort.Name, MediaSort.Size)
+    val locale = LocalConfiguration.current.locales[0]
     val selectedDate = options.date?.let {
-        LocalDate.ofEpochDay(it).format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM))
+        LocalDate.ofEpochDay(it).format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale))
     }
     LargeTopAppBar(
         title = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
@@ -95,7 +97,7 @@ internal fun MediaBrowseTopBar(
                     description = stringResource(R.string.sort_and_filter),
                     onClick = { focusManager.clearFocus(); sortMenu = true },
                     enabled = enabled,
-                    active = options.sort != MediaSort.Date || options.reversed ||
+                    active = options.sort != MediaSort.DateAdded || options.reversed ||
                         options.kind != MediaKind.All || options.hasDateFilter,
                 ) { color -> SortGlyph(color, Modifier.size(24.dp)) }
                 DropdownMenu(expanded = sortMenu, onDismissRequest = { sortMenu = false }) {
@@ -235,6 +237,7 @@ internal fun BrowseIconButton(
 
 @Composable
 private fun sortLabel(sort: MediaSort): String = stringResource(when (sort) {
+    MediaSort.DateAdded -> R.string.sort_date_added
     MediaSort.Date -> R.string.sort_date
     MediaSort.Name -> R.string.sort_name
     MediaSort.Size -> R.string.sort_size

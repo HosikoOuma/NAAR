@@ -54,7 +54,7 @@ class HiddenFoldersNavigationTest {
         compose.onNodeWithText("Camera").assertIsOff()
         compose.onNodeWithText("Saved").assertIsOn()
 
-        compose.onNode(hasText("Gallery") and hasClickAction()).performClick()
+        compose.onNode(hasText("Media") and hasClickAction()).performClick()
         compose.onNodeWithContentDescription("Settings").assertIsDisplayed()
         compose.onNode(hasText("Albums") and hasClickAction()).performClick()
         compose.waitUntil(5_000) {
@@ -63,9 +63,9 @@ class HiddenFoldersNavigationTest {
         compose.onNodeWithText("Camera").assertIsDisplayed()
         compose.onNodeWithText("Saved").assertDoesNotExist()
 
-        compose.onNode(hasText("Gallery") and hasClickAction()).performClick()
+        compose.onNode(hasText("Media") and hasClickAction()).performClick()
         compose.onNodeWithContentDescription("Settings").performClick()
-        compose.onNode(hasText("Gallery") and hasClickAction()).performClick()
+        compose.onNode(hasText("Media") and hasClickAction()).performClick()
         compose.onNodeWithContentDescription("Settings").assertIsDisplayed()
     }
 

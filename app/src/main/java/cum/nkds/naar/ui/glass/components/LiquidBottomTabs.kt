@@ -62,6 +62,7 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlin.math.sign
 
+/** A negative selectedTabIndex leaves the panel without a selected destination. */
 @Composable
 internal fun LiquidBottomTabs(
     selectedTabIndex: Int,
@@ -77,7 +78,7 @@ internal fun LiquidBottomTabs(
     val containerColor = (if (isLightTheme) Color(0xFFFAFAFA) else Color(0xFF121212)).copy(alpha = 0.64f)
     val tabsBackdrop = rememberLayerBackdrop()
     val tintLayer = rememberGraphicsLayer()
-    val currentIndex by rememberUpdatedState(selectedTabIndex.coerceIn(0, tabsCount - 1))
+    val currentIndex by rememberUpdatedState(selectedTabIndex)
     val currentOnSelected by rememberUpdatedState(onTabSelected)
     BoxWithConstraints(modifier, contentAlignment = Alignment.CenterStart) {
         val density = LocalDensity.current
@@ -90,11 +91,11 @@ internal fun LiquidBottomTabs(
         }
         val isLtr = LocalLayoutDirection.current == LayoutDirection.Ltr
         val scope = rememberCoroutineScope()
-        var dragIndex by remember { mutableFloatStateOf(currentIndex.toFloat()) }
+        var dragIndex by remember { mutableFloatStateOf(currentIndex.coerceIn(0, tabsCount - 1).toFloat()) }
         val animation = remember(scope, tabWidth, tabsCount, isLtr) {
             DampedDragAnimation(
                 animationScope = scope,
-                initialValue = currentIndex.toFloat(),
+                initialValue = currentIndex.coerceIn(0, tabsCount - 1).toFloat(),
                 valueRange = 0f..(tabsCount - 1).toFloat(),
                 visibilityThreshold = 0.001f,
                 pressedScale = 78f / 56f,
@@ -119,7 +120,7 @@ internal fun LiquidBottomTabs(
         }
         LaunchedEffect(animation) {
             snapshotFlow { currentIndex }.collectLatest {
-                if (animation.value != it.toFloat()) animation.animateToValue(it.toFloat())
+                if (it in 0 until tabsCount && animation.value != it.toFloat()) animation.animateToValue(it.toFloat())
             }
         }
         val highlight = remember(scope, animation, tabWidth, width, density, isLtr) {
@@ -178,7 +179,7 @@ internal fun LiquidBottomTabs(
                 content = content,
             )
         }
-        Box(
+        if (currentIndex in 0 until tabsCount) Box(
             Modifier.padding(horizontal = 4.dp)
                 .graphicsLayer {
                     translationX = animation.value * tabWidth * (if (isLtr) 1f else -1f) + panelOffset()

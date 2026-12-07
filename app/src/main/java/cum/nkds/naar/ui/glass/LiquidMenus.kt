@@ -39,6 +39,7 @@ internal fun LiquidDropdownMenu(
     modifier: Modifier = Modifier,
     offset: DpOffset = DpOffset(0.dp, 8.dp),
     scrollState: ScrollState = rememberScrollState(),
+    containerColor: Color = MaterialTheme.colorScheme.surface.copy(alpha = 0.80f),
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val scene = LocalLiquidScene.current ?: rememberLiquidBackdrop()
@@ -57,7 +58,7 @@ internal fun LiquidDropdownMenu(
             modifier = modifier.liquidGlass(
                 backdrop = scene,
                 shape = shape,
-                tint = MaterialTheme.colorScheme.surface.copy(alpha = 0.80f),
+                tint = containerColor,
                 blurRadius = 20.dp,
                 refraction = lerp(26.dp, 18.dp, expansion),
                 exportedBackdrop = surface,

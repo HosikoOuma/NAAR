@@ -17,7 +17,10 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.pinch
+import androidx.compose.ui.test.swipe
+import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.swipeLeft
+import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.viewinterop.AndroidView
 import cum.nkds.naar.R
 import org.junit.Assert.assertEquals
@@ -32,6 +35,7 @@ class MediaZoomGestureTest {
 
     private val zoom = MediaZoomState()
     private lateinit var pager: PagerState
+    private var detailRequests = 0
 
     private fun showViewer(videoSurface: Boolean = false) {
         compose.setContent {
@@ -46,6 +50,7 @@ class MediaZoomGestureTest {
                         state = zoom,
                         aspectRatio = 1f,
                         modifier = Modifier.fillMaxSize().testTag("media"),
+                        onSwipeUp = { detailRequests++ },
                     ) { modifier ->
                         if (videoSurface) {
                             AndroidView(
@@ -78,11 +83,13 @@ class MediaZoomGestureTest {
         compose.runOnIdle {
             assertTrue("Pinch should zoom the media", zoom.isZoomed)
             assertEquals(0, pager.currentPage)
+            assertEquals(0, detailRequests)
         }
         compose.onNodeWithTag("media").performTouchInput { swipeLeft() }
         compose.runOnIdle {
             assertEquals("Panning should keep the current media open", 0, pager.currentPage)
             assertTrue("The enlarged media should follow the drag", zoom.transform.x < 0f)
+            assertEquals(0, detailRequests)
         }
     }
 
@@ -194,6 +201,55 @@ class MediaZoomGestureTest {
         compose.onNodeWithTag("media").performTouchInput { doubleClick(center) }
         compose.runOnIdle {
             assertTrue("Zoom gestures should reach the video surface", zoom.isZoomed)
+            assertEquals(0, pager.currentPage)
+        }
+    }
+
+    @Test
+    fun upwardSwipeOpensDetailsAfterReleaseWithoutChangingPages() {
+        showViewer()
+        compose.onNodeWithTag("media").performTouchInput {
+            down(Offset(centerX, height * 0.7f))
+            moveTo(Offset(centerX, height * 0.3f), 400)
+        }
+        compose.runOnIdle { assertEquals(0, detailRequests) }
+        compose.onNodeWithTag("media").performTouchInput { up() }
+        compose.runOnIdle {
+            assertEquals(1, detailRequests)
+            assertEquals(0, pager.currentPage)
+            assertFalse(zoom.isZoomed)
+        }
+    }
+
+    @Test
+    fun shortCancelledDownwardAndHorizontalDragsDoNotOpenDetails() {
+        showViewer()
+        compose.onNodeWithTag("media").performTouchInput {
+            swipe(center, center - Offset(0f, height * 0.02f), 300)
+        }
+        compose.onNodeWithTag("media").performTouchInput {
+            down(Offset(centerX, height * 0.7f))
+            moveTo(Offset(centerX, height * 0.3f), 400)
+            cancel()
+        }
+        compose.onNodeWithTag("media").performTouchInput {
+            swipeDown(startY = height * 0.3f, endY = height * 0.7f)
+        }
+        compose.onNodeWithTag("media").performTouchInput { swipeLeft() }
+        compose.runOnIdle {
+            assertEquals(0, detailRequests)
+            assertEquals(1, pager.currentPage)
+        }
+    }
+
+    @Test
+    fun videoSurfaceReceivesTheUpwardInformationGesture() {
+        showViewer(videoSurface = true)
+        compose.onNodeWithTag("media").performTouchInput {
+            swipeUp(startY = height * 0.7f, endY = height * 0.3f)
+        }
+        compose.runOnIdle {
+            assertEquals(1, detailRequests)
             assertEquals(0, pager.currentPage)
         }
     }

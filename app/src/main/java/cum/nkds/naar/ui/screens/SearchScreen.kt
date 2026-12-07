@@ -167,6 +167,7 @@ fun SearchScreen(
                     key(name, browseState.options) {
                         MediaGrid(
                             media = results,
+                            sort = browseState.options.sort,
                             modifier = Modifier.weight(1f),
                             selection = selection,
                             onShuffleClick = onShuffleMedia?.let { shuffle ->

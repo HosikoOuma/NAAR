@@ -61,17 +61,23 @@ class MediaSelectionTest {
     private val opened = mutableListOf<Int>()
     private val deleted = mutableListOf<List<GalleryMedia>>()
     private var originalColumns = 2
+    private var originalBlurPreviews = false
 
     @Before
     fun saveGridPreference() {
-        originalColumns = (InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as NaarApplication)
-            .galleryPreferences.gridColumns.value
+        val preferences = (InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as NaarApplication)
+            .galleryPreferences
+        originalColumns = preferences.gridColumns.value
+        originalBlurPreviews = preferences.blurPreviews.value
+        preferences.setBlurPreviews(false)
     }
 
     @After
     fun restoreGridPreference() {
-        (InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as NaarApplication)
-            .galleryPreferences.setGridColumns(originalColumns)
+        val preferences = (InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as NaarApplication)
+            .galleryPreferences
+        preferences.setGridColumns(originalColumns)
+        preferences.setBlurPreviews(originalBlurPreviews)
     }
 
     private fun showGallery(restoration: StateRestorationTester? = null, actions: MediaSelectionActions = MediaSelectionActions(onDelete = { deleted += it })) {

@@ -4,7 +4,7 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import android.widget.Toast
-import androidx.activity.ComponentActivity
+import androidx.appcompat.app.AppCompatActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.LaunchedEffect
@@ -23,7 +23,7 @@ import cum.nkds.naar.ui.screens.ViewerScreen
 import cum.nkds.naar.ui.theme.NaarTheme
 
 /** Keeps the caller's URI grants and Back stack independent of the main gallery. */
-class ExternalMediaActivity : ComponentActivity() {
+class ExternalMediaActivity : AppCompatActivity() {
     private var request by mutableStateOf(ExternalMediaRequest())
     private var requestNumber by mutableLongStateOf(0L)
 

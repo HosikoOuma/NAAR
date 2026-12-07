@@ -13,10 +13,13 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.swipe
+import androidx.compose.ui.test.swipeUp
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.ui.PlayerView
@@ -96,6 +99,24 @@ class VideoViewerRegressionTest {
         swipeVideo(left = false)
         val restoredPlayer = awaitPlayer(items[0])
         compose.waitUntil(5_000) { onMain { restoredPlayer.currentPosition >= positionBeforePaging - 500L } }
+        assertVisibleVideoFrame(items[0])
+    }
+
+    @Test
+    fun informationSheetPausesAndResumesTheSameVideoPlayer() {
+        val items = showVideos()
+        val player = awaitPlayer(items[0])
+        val position = onMain { player.currentPosition }
+        compose.onNodeWithTag("viewer_media").performTouchInput {
+            swipeUp(startY = height * 0.65f, endY = height * 0.30f, durationMillis = 400)
+        }
+        compose.onNodeWithText("Media information").assertIsDisplayed()
+        compose.onNodeWithText("video/mp4").assertIsDisplayed()
+        compose.onNodeWithText("Set as wallpaper").assertDoesNotExist()
+        compose.waitUntil(5_000) { onMain { !player.isPlaying && !player.playWhenReady } }
+        compose.onNodeWithText("Done").performClick()
+        assertSame(player, awaitPlayer(items[0]))
+        compose.waitUntil(5_000) { onMain { player.currentPosition >= position } }
         assertVisibleVideoFrame(items[0])
     }
 

@@ -14,6 +14,7 @@ class MediaBrowseCollectionsTest {
     fun sortsByDateNameAndSizeWithStableTiesAndExactlyReversesTheList() {
         val media = listOf(media(1, "beta.jpg", 10), media(2, "Alpha.jpg", 50), media(3, "alpha.jpg", null))
         for ((sort, expected) in listOf(
+            MediaSort.DateAdded to listOf(3L, 2L, 1L),
             MediaSort.Date to listOf(3L, 2L, 1L),
             MediaSort.Name to listOf(3L, 2L, 1L),
             MediaSort.Size to listOf(2L, 1L, 3L),
@@ -27,9 +28,9 @@ class MediaBrowseCollectionsTest {
     fun combinesTypeDatesNameAndTagAndKeepsTrashInItsOwnCollection() {
         val day = LocalDate.of(2026, 6, 15).toEpochDay()
         val start = pickerMillis(day)
-        val photo = media(1, "trip.jpg").copy(dateTaken = start)
-        val video = media(2, "TRIP.mp4", video = true).copy(dateTaken = start + 86_399_999)
-        val nextDay = video.copy(id = 3, uri = Uri.parse("content://browse-test/3"), dateTaken = start + 86_400_000)
+        val photo = media(1, "trip.jpg").copy(dateTaken = start, dateAdded = start)
+        val video = media(2, "TRIP.mp4", video = true).copy(dateTaken = start + 86_399_999, dateAdded = start + 86_399_999)
+        val nextDay = video.copy(id = 3, uri = Uri.parse("content://browse-test/3"), dateTaken = start + 86_400_000, dateAdded = start + 86_400_000)
         val trash = video.copy(id = 4, uri = Uri.parse("content://browse-test/4"), isTrashed = true)
         val options = MediaBrowseOptions(kind = MediaKind.Videos, date = day)
         assertEquals(listOf(video), browseMedia(listOf(photo, nextDay, video, trash), options, ZoneOffset.UTC, query = "trip"))
@@ -52,6 +53,39 @@ class MediaBrowseCollectionsTest {
         assertEquals(listOf(2, 1), filtered.map { it.media.size })
         assertEquals(secondVideo, filtered.first().cover)
         assertEquals(listOf("mixed", "video"), browseAlbums(albums, MediaBrowseOptions(sort = MediaSort.Date, reversed = true, kind = MediaKind.Videos)).map { it.id })
+    }
+
+    @Test
+    fun newlySavedVideosComeFirstEvenWhenTheirCaptureDatesAreOlder() {
+        val existing = media(1, "camera.jpg").copy(dateTaken = 200, dateAdded = 100)
+        val downloaded = media(2, "download.mp4", video = true).copy(dateTaken = 10, dateAdded = 300)
+        val downloadedAgain = media(3, "another.mp4", video = true).copy(dateTaken = 20, dateAdded = 300)
+        val media = listOf(existing, downloaded, downloadedAgain)
+
+        assertEquals(listOf(3L, 2L, 1L), browseMedia(media, MediaBrowseOptions()).map { it.id })
+        assertEquals(listOf(1L, 2L, 3L), browseMedia(media, MediaBrowseOptions(reversed = true)).map { it.id })
+        assertEquals(listOf(1L, 3L, 2L), browseMedia(media, MediaBrowseOptions(sort = MediaSort.Date)).map { it.id })
+
+        val albums = listOf(
+            MediaAlbum("camera", "Camera", listOf(existing)),
+            MediaAlbum("downloads", "Downloads", listOf(downloaded, downloadedAgain)),
+        )
+        val recentAlbums = browseAlbums(albums, MediaBrowseOptions())
+        assertEquals(listOf("downloads", "camera"), recentAlbums.map { it.id })
+        assertEquals(downloadedAgain, recentAlbums.first().cover)
+        assertEquals(listOf("camera", "downloads"), browseAlbums(albums, MediaBrowseOptions(sort = MediaSort.Date)).map { it.id })
+    }
+
+    @Test
+    fun filteringTodayIncludesAnOldVideoSavedTodayWhenSortedByDateAdded() {
+        val day = LocalDate.of(2026, 12, 7).toEpochDay()
+        val today = pickerMillis(day)
+        val savedToday = media(1, "download.mp4", video = true).copy(dateTaken = today - 86_400_000, dateAdded = today + 1000)
+        val takenToday = media(2, "camera.jpg").copy(dateTaken = today + 1000, dateAdded = today - 86_400_000)
+        val media = listOf(savedToday, takenToday)
+
+        assertEquals(listOf(savedToday), browseMedia(media, MediaBrowseOptions(date = day), ZoneOffset.UTC))
+        assertEquals(listOf(takenToday), browseMedia(media, MediaBrowseOptions(sort = MediaSort.Date, date = day), ZoneOffset.UTC))
     }
 
     private fun media(id: Long, name: String, size: Long? = 10, video: Boolean = false) = GalleryMedia(

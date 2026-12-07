@@ -8,8 +8,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.triStateToggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.FilterChip as MaterialFilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.IconButtonColors
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LocalContentColor
@@ -24,6 +22,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.unit.dp
@@ -214,17 +213,9 @@ internal fun LiquidFilterChip(
     onClick: () -> Unit,
     label: @Composable () -> Unit,
     modifier: Modifier = Modifier,
-) {
-    MaterialFilterChip(
-        selected = selected,
-        onClick = onClick,
-        label = label,
-        modifier = modifier.liquidGlass(
-            tint = MaterialTheme.colorScheme.onSurface.copy(alpha = if (selected) 0.18f else 0.04f),
-            refraction = 6.dp,
-        ),
-        shape = LiquidCapsule,
-        border = null,
-        colors = FilterChipDefaults.filterChipColors(containerColor = Color.Transparent, selectedContainerColor = Color.Transparent),
-    )
-}
+) = LiquidButton(
+    onClick = onClick,
+    modifier = modifier.semantics { this.selected = selected },
+    selected = selected,
+    subtle = true,
+) { label() }

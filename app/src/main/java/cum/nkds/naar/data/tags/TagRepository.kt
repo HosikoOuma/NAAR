@@ -1,6 +1,8 @@
 package cum.nkds.naar.data.tags
 
 import androidx.room.withTransaction
+import androidx.annotation.StringRes
+import cum.nkds.naar.R
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -24,11 +26,11 @@ class TagRepository(val database: TagDatabase) {
     }
 
     suspend fun createTag(name: String) = withContext(Dispatchers.IO) {
-        require(name.isNotBlank()) { "Enter a tag name." }
-        require(name.length <= 512) { "Tag names can contain up to 512 characters." }
+        if (name.isBlank()) throw TagEditException(R.string.tag_name_required)
+        if (name.length > 512) throw TagEditException(R.string.tag_name_too_long)
         database.withTransaction {
             val tags = dao.tags()
-            require(tags.none { it.name == name }) { "A tag with this name already exists." }
+            if (tags.any { it.name == name }) throw TagEditException(R.string.tag_name_exists)
             dao.insertTags(listOf(Tag(name = name, displayOrder = Math.addExact(tags.maxOfOrNull { it.displayOrder } ?: -1, 1))))
         }
     }
@@ -45,7 +47,7 @@ class TagRepository(val database: TagDatabase) {
 
     suspend fun setTags(media: List<IndexedMedia>, index: MediaIndex, tagId: String, assigned: Boolean) = withContext(Dispatchers.IO) {
         database.withTransaction {
-            require(dao.tags().any { it.id == tagId }) { "This tag no longer exists." }
+            if (dao.tags().none { it.id == tagId }) throw TagEditException(R.string.tag_unavailable)
             media.distinctBy { it.key }.forEach { item ->
                 currentCoroutineContext().ensureActive()
                 setTagAssignment(index.mediaForKey(item.key) ?: item, index, tagId, assigned)
@@ -54,7 +56,7 @@ class TagRepository(val database: TagDatabase) {
     }
 
     private suspend fun setTagAssignment(currentMedia: IndexedMedia, index: MediaIndex, tagId: String, assigned: Boolean) {
-        require(currentMedia.location != null) { "This media has no reliable storage location yet. Refresh the gallery and try again." }
+        if (currentMedia.location == null) throw TagEditException(R.string.tag_media_location_unavailable)
         val location = requireNotNull(currentMedia.location)
         val candidates = LinkedHashMap<String, MediaReference>()
         dao.referencesAt(location.volume, location.folder, location.name).forEach { candidates[it.id] = it }
@@ -106,6 +108,8 @@ class TagRepository(val database: TagDatabase) {
         }
     }
 }
+
+class TagEditException(@param:StringRes val messageRes: Int) : IllegalArgumentException()
 
 data class TagProjection(
     val tags: List<Tag> = emptyList(),

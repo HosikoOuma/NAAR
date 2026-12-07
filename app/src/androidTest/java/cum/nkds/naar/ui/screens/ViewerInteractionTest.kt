@@ -14,14 +14,20 @@ import androidx.compose.ui.test.click
 import androidx.compose.ui.test.doubleClick
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeDown
+import androidx.compose.ui.test.swipeLeft
+import androidx.compose.ui.test.swipeUp
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.test.platform.app.InstrumentationRegistry
 import cum.nkds.naar.data.GalleryMedia
 import cum.nkds.naar.data.MediaType
 import cum.nkds.naar.ui.gallery.GalleryUiState
@@ -177,7 +183,7 @@ class ViewerInteractionTest {
         tapMedia()
         awaitSystemBars(visible = false)
         compose.runOnIdle { compose.activity.onBackPressedDispatcher.onBackPressed() }
-        compose.onNodeWithText("Gallery").assertIsDisplayed()
+        compose.onNode(hasText("Media") and hasClickAction()).assertIsDisplayed()
         awaitSystemBars(visible = true)
     }
 
@@ -207,21 +213,92 @@ class ViewerInteractionTest {
     }
 
     @Test
-    fun informationOpensForTheCurrentMediaAndCanBeDismissed() {
+    fun swipingUpOpensInformationAndKeepsTheWallpaperActionVisible() {
         val media = fixture()
         compose.setContent {
             NaarTheme(darkTheme = true) {
                 ViewerScreen(listOf(media), isLoading = false, mediaIndex = 0, onBack = {})
             }
         }
-        compose.onNodeWithContentDescription("Media information").performClick()
+        compose.onNodeWithContentDescription("Media information").assertDoesNotExist()
+        val viewerHeight = compose.onNodeWithTag("viewer_media").fetchSemanticsNode().boundsInRoot.height
+        swipeUpForInformation()
         compose.onNodeWithText("Media information").assertIsDisplayed()
+        assertTrue(
+            "The sheet must open from the bottom with media still visible above it",
+            compose.onNodeWithText("Media information").fetchSemanticsNode().boundsInRoot.top > viewerHeight * 0.15f,
+        )
+        compose.onNodeWithText("Set as wallpaper").assertIsDisplayed()
         compose.onNodeWithText("image/png").assertIsDisplayed()
         compose.onNodeWithText("32 × 48 px").assertIsDisplayed()
         compose.onNodeWithText("File size").assertIsDisplayed()
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val screenshot = requireNotNull(instrumentation.uiAutomation.takeScreenshot())
+        try {
+            instrumentation.targetContext.cacheDir.resolve("viewer-information-sheet.png").outputStream().use {
+                screenshot.compress(Bitmap.CompressFormat.PNG, 100, it)
+            }
+        } finally { screenshot.recycle() }
         compose.onNodeWithText("Done").performClick()
         compose.onNodeWithText("Media information").assertDoesNotExist()
         compose.onNodeWithText(media.displayName).assertIsDisplayed()
+    }
+
+    private fun swipeUpForInformation() {
+        compose.onNodeWithTag("viewer_media").performTouchInput {
+            swipeUp(startY = height * 0.65f, endY = height * 0.30f, durationMillis = 400)
+        }
+    }
+
+    @Test
+    fun informationCanOpenWithHiddenControlsAndRestoresThemOnDismissal() {
+        val media = fixture()
+        compose.activityRule.scenario.onActivity { it.enableEdgeToEdge() }
+        compose.setContent {
+            NaarTheme(darkTheme = true) { ViewerScreen(listOf(media), false, 0, onBack = {}) }
+        }
+        tapMedia()
+        awaitSystemBars(visible = false)
+        swipeUpForInformation()
+        compose.onNodeWithText("Media information").assertIsDisplayed()
+        compose.onNodeWithText("Set as wallpaper").assertIsDisplayed()
+        awaitSystemBars(visible = true)
+        compose.onNodeWithText("Done").performClick()
+        compose.onNodeWithText("Media information").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Back").assertDoesNotExist()
+        awaitSystemBars(visible = false)
+    }
+
+    @Test
+    fun horizontalPagingThenSwipingUpShowsTheNewMediaInformation() {
+        val first = fixture()
+        val second = fixture(id = 2).copy(mimeType = "image/jpeg")
+        compose.setContent {
+            NaarTheme { ViewerScreen(listOf(first, second), false, 0, onBack = {}) }
+        }
+        compose.onNodeWithTag("viewer_media").performTouchInput { swipeLeft() }
+        compose.onNodeWithText(second.displayName).assertIsDisplayed()
+        compose.onNodeWithText("Media information").assertDoesNotExist()
+        swipeUpForInformation()
+        compose.onNodeWithText("image/jpeg").assertIsDisplayed()
+        compose.onNodeWithText("Done").performClick()
+        compose.onNodeWithText(second.displayName).assertIsDisplayed()
+    }
+
+    @Test
+    fun draggingTheInformationSheetDownKeepsTheViewerOpen() {
+        val media = fixture()
+        var backCalls = 0
+        compose.setContent {
+            NaarTheme { ViewerScreen(listOf(media), false, 0, onBack = { backCalls++ }) }
+        }
+        swipeUpForInformation()
+        compose.onNodeWithTag("media_details_sheet").performTouchInput {
+            swipeDown(startY = height * 0.08f, endY = height * 0.82f, durationMillis = 400)
+        }
+        compose.onNodeWithText("Media information").assertDoesNotExist()
+        compose.onNodeWithText(media.displayName).assertIsDisplayed()
+        compose.runOnIdle { assertEquals(0, backCalls) }
     }
 
     @Test
@@ -400,6 +477,6 @@ class ViewerInteractionTest {
         compose.onNodeWithContentDescription("Delete").performClick()
         compose.onNodeWithText("Move").performClick()
         compose.onNodeWithText("No photos or videos yet").assertIsDisplayed()
-        compose.onNodeWithText("Gallery").assertIsDisplayed()
+        compose.onNode(hasText("Media") and hasClickAction()).assertIsDisplayed()
     }
 }

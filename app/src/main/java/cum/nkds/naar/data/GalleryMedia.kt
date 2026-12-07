@@ -24,6 +24,7 @@ data class GalleryMedia(
     val storeVersion: String? = null,
     val generationAdded: Long? = null,
     val isTrashed: Boolean = false,
+    val dateAdded: Long = dateTaken,
 ) {
     // Image and video collections can contain the same numeric ID.
     val key: String get() = uri.toString()

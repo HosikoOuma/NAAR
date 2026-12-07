@@ -71,6 +71,7 @@ fun TrashScreen(
                 else -> key(browseState.options) {
                     MediaGrid(
                         media = trash,
+                        sort = browseState.options.sort,
                         selection = selection,
                         onShuffleClick = onShuffleMedia?.let { shuffle -> { shuffle(trash) } },
                     ) { index -> onMediaClick(trash, index) }

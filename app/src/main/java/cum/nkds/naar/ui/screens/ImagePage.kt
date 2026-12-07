@@ -52,6 +52,7 @@ internal fun ImagePage(
     onDisplayInfo: (ImageDisplayInfo?) -> Unit,
     colorModeRedraw: State<Int>,
     onTap: () -> Unit,
+    onShowDetails: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val mediaBackdrop = LocalViewerMediaBackdrop.current
@@ -80,6 +81,7 @@ internal fun ImagePage(
             aspectRatio = aspectRatio,
             modifier = Modifier.fillMaxSize().then(mediaBackdrop?.let { Modifier.layerBackdrop(it) } ?: Modifier),
             onTap = onTap,
+            onSwipeUp = onShowDetails,
         ) { modifier ->
             key(retry) {
                 AsyncImage(

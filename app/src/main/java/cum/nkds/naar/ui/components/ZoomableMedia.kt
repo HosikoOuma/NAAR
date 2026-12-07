@@ -29,7 +29,9 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
+import kotlin.math.abs
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.job
@@ -129,9 +131,11 @@ fun ZoomableMedia(
     aspectRatio: Float,
     modifier: Modifier = Modifier,
     onTap: () -> Unit = {},
+    onSwipeUp: (() -> Unit)? = null,
     content: @Composable (Modifier) -> Unit,
 ) {
     val currentOnTap by rememberUpdatedState(onTap)
+    val currentOnSwipeUp by rememberUpdatedState(onSwipeUp)
     val scope = rememberCoroutineScope()
     val zoomAnimationSpec = remember { MotionScheme.expressive().slowSpatialSpec<Float>() }
     LaunchedEffect(state, aspectRatio) { state.updateAspectRatio(aspectRatio) }
@@ -140,10 +144,13 @@ fun ZoomableMedia(
         modifier = modifier
             .clipToBounds()
             .onSizeChanged(state::resize)
-            .pointerInput(state) {
+            .pointerInput(state, onSwipeUp != null) {
+                val swipeThreshold = 72.dp.toPx()
                 awaitEachGesture {
                     awaitFirstDown(requireUnconsumed = false)
                     var transforming = false
+                    var swipingUp = false
+                    var canSwipeUp = !state.isZoomed && currentOnSwipeUp != null
                     var accumulatedPan = Offset.Zero
                     do {
                         // Claim multi-touch before the pager handles a horizontal drag.
@@ -155,6 +162,8 @@ fun ZoomableMedia(
                             (state.isZoomed && accumulatedPan.getDistance() > viewConfiguration.touchSlop)
                         ) {
                             transforming = true
+                            swipingUp = false
+                            canSwipeUp = false
                         }
                         if (transforming) {
                             val focus = event.calculateCentroid(useCurrent = false)
@@ -162,6 +171,19 @@ fun ZoomableMedia(
                                 state.applyGesture(event.calculateZoom(), pan, focus)
                             }
                             event.changes.forEach { if (it.positionChanged()) it.consume() }
+                        } else {
+                            if (canSwipeUp && !swipingUp && accumulatedPan.getDistance() > viewConfiguration.touchSlop) {
+                                // Lock a single-finger upward drag; horizontal drags belong to the pager.
+                                swipingUp = accumulatedPan.y < -viewConfiguration.touchSlop &&
+                                    abs(accumulatedPan.y) > abs(accumulatedPan.x)
+                                canSwipeUp = swipingUp
+                            }
+                            if (swipingUp) {
+                                event.changes.forEach { if (it.positionChanged()) it.consume() }
+                                if (event.changes.none { it.pressed } && accumulatedPan.y <= -swipeThreshold) {
+                                    currentOnSwipeUp?.invoke()
+                                }
+                            }
                         }
                     } while (event.changes.any { it.pressed })
                 }

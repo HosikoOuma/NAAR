@@ -79,7 +79,7 @@ class MediaBrowseNavigationTest {
         compose.onNodeWithContentDescription("Reverse order").assertIsOn()
         compose.onNodeWithText("Photos only").assertDoesNotExist()
         selectTab("Search")
-        selectTab("Gallery")
+        selectTab("Media")
         awaitOrder("zeta.jpg", "Alpha.jpg")
     }
 
@@ -132,11 +132,11 @@ class MediaBrowseNavigationTest {
             compose.onAllNodes(hasContentDescription("photo-", substring = true)).fetchSemanticsNodes().isNotEmpty()
         }
         assertToolbarActions()
-        val expandedTitleTop = compose.onNodeWithText("NAAR").fetchSemanticsNode().boundsInRoot.top
+        val expandedTitleTop = compose.onNode(hasText("Media") and !hasClickAction()).fetchSemanticsNode().boundsInRoot.top
         val grid = compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange))
         grid.performTouchInput { swipeUp() }
         assertToolbarActions()
-        val collapsedTitleTop = compose.onNodeWithText("NAAR").fetchSemanticsNode().boundsInRoot.top
+        val collapsedTitleTop = compose.onNode(hasText("Media") and !hasClickAction()).fetchSemanticsNode().boundsInRoot.top
         assertTrue("The large title must collapse when the grid scrolls", collapsedTitleTop < expandedTitleTop)
         chooseSort("Name")
         val reverse = compose.onNodeWithContentDescription("Reverse order")
@@ -148,7 +148,7 @@ class MediaBrowseNavigationTest {
         grid.performScrollToIndex(0)
         grid.performTouchInput { swipeDown() }
         assertToolbarActions()
-        assertTrue(compose.onNodeWithText("NAAR").fetchSemanticsNode().boundsInRoot.top > collapsedTitleTop)
+        assertTrue(compose.onNode(hasText("Media") and !hasClickAction()).fetchSemanticsNode().boundsInRoot.top > collapsedTitleTop)
     }
 
     private fun assertToolbarActions() {
@@ -227,8 +227,10 @@ class MediaBrowseNavigationTest {
     @Test
     fun singleDateCanBeAppliedCancelledAndClearedWithoutResettingSortAndType() {
         val firstDay = LocalDate.of(2026, 6, 10)
-        val match = media(1, "inside.jpg").copy(dateTaken = firstDay.plusDays(2).atTime(23, 59).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli())
-        val other = media(2, "outside.jpg").copy(dateTaken = firstDay.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli())
+        val matchDate = firstDay.plusDays(2).atTime(23, 59).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+        val otherDate = firstDay.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
+        val match = media(1, "inside.jpg").copy(dateTaken = matchDate, dateAdded = matchDate)
+        val other = media(2, "outside.jpg").copy(dateTaken = otherDate, dateAdded = otherDate)
         val state = MediaBrowseState(MediaBrowseOptions(MediaSort.Size, true, MediaKind.Photos))
         compose.setContent {
             NaarTheme {

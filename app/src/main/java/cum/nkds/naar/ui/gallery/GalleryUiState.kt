@@ -53,7 +53,7 @@ internal fun buildMediaAlbums(media: List<GalleryMedia>): List<MediaAlbum> {
 
     return grouped.map { (id, contents) ->
         MediaAlbum(id = id, name = contents.name, media = contents.media)
-    }.sortedByDescending { album -> album.cover.dateTaken }
+    }.sortedByDescending { album -> album.cover.dateAdded }
 }
 
 internal fun albumsWithCreatedFolders(albums: List<MediaAlbum>, folders: List<MediaFolder>): List<MediaAlbum> {

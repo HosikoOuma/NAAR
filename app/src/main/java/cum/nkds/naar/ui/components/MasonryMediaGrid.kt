@@ -42,6 +42,7 @@ import androidx.compose.ui.semantics.scrollToIndex
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.verticalScrollAxisRange
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import cum.nkds.naar.data.GalleryMedia
 import cum.nkds.naar.R
@@ -58,6 +59,7 @@ internal fun MasonryMediaGrid(
     blurSettings: MediaBlurSettings,
     modifier: Modifier = Modifier,
     selection: MediaSelectionState? = null,
+    contentTopPadding: Dp = 0.dp,
     onMediaClick: (Int) -> Unit,
 ) {
     val scope = rememberCoroutineScope()
@@ -116,7 +118,7 @@ internal fun MasonryMediaGrid(
         }
     }
     val bottomPadding = LocalBrowseBottomPadding.current
-    val measurePolicy = remember(media, columns, state, keys, bottomPadding) {
+    val measurePolicy = remember(media, columns, state, keys, bottomPadding, contentTopPadding) {
         val aspectRatios = media.map { item ->
             if (item.width > 0 && item.height > 0) item.width.toFloat() / item.height else 1f
         }
@@ -124,10 +126,11 @@ internal fun MasonryMediaGrid(
         LazyLayoutMeasurePolicy { constraints ->
             val padding = 12.dp.roundToPx()
             val spacing = 8.dp.roundToPx()
+            val topPadding = padding + contentTopPadding.roundToPx()
             val positions = cachedLayout?.takeIf {
-                it.width == constraints.maxWidth && it.padding == padding && it.spacing == spacing
+                it.width == constraints.maxWidth && it.padding == padding && it.spacing == spacing && it.topPadding == topPadding
             }
-                ?: MasonryGridLayout(aspectRatios, constraints.maxWidth, columns, padding, spacing)
+                ?: MasonryGridLayout(aspectRatios, constraints.maxWidth, columns, padding, spacing, topPadding)
                     .also { cachedLayout = it }
             state.updateLayout(positions, keys, constraints.maxHeight, bottomPadding.roundToPx())
             val offset = state.scrollOffset.roundToInt()

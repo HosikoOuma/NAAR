@@ -49,6 +49,18 @@ class MasonryGridStateTest {
     }
 
     @Test
+    fun prependingNewMediaAtTheTopShowsItImmediately() {
+        val state = MasonryGridState()
+        state.updateLayout(layout(), keys, 1200)
+
+        val updated = MasonryGridLayout(listOf(1f, 0.5f) + ratios, 1081, 2, 12, 8)
+        state.updateLayout(updated, listOf("new-1", "new-2") + keys, 1200)
+
+        assertEquals(0f, state.scrollOffset)
+        assertEquals(0, state.firstVisibleItemIndex)
+    }
+
+    @Test
     fun scrollingAndScrollbarClampToTheExactContentBounds() = runTest {
         val state = MasonryGridState()
         state.updateLayout(layout(), keys, 1200)

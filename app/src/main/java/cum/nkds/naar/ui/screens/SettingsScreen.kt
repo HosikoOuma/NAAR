@@ -7,6 +7,9 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -21,20 +24,30 @@ import androidx.compose.material3.LargeTopAppBar
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.Text
+import androidx.compose.material3.RadioButton
+import cum.nkds.naar.ui.glass.LiquidAlertDialog as AlertDialog
 import cum.nkds.naar.ui.glass.LiquidTextButton as TextButton
 import cum.nkds.naar.ui.glass.LiquidSwitch as Switch
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberTopAppBarState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import cum.nkds.naar.NaarApplication
 import cum.nkds.naar.R
+import cum.nkds.naar.localization.AppLanguage
 import cum.nkds.naar.data.updates.UpdateCheckResult
 import cum.nkds.naar.ui.updates.AppUpdateUiState
 import cum.nkds.naar.ui.updates.messageRes
@@ -55,6 +68,8 @@ fun SettingsScreen(
     val showShuffleButton by preferences.showShuffleButton.collectAsStateWithLifecycle()
     val blurPreviews by preferences.blurPreviews.collectAsStateWithLifecycle()
     val blurTrash by preferences.blurTrash.collectAsStateWithLifecycle()
+    var language by remember(LocalConfiguration.current) { mutableStateOf(AppLanguage.current()) }
+    var showLanguagePicker by rememberSaveable { mutableStateOf(false) }
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior(rememberTopAppBarState())
     Column(modifier = Modifier.fillMaxSize().nestedScroll(scrollBehavior.nestedScrollConnection)) {
         LargeTopAppBar(
@@ -76,6 +91,12 @@ fun SettingsScreen(
                 .padding(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 16.dp + LocalBrowseBottomPadding.current),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
+            ListItem(
+                onClick = { showLanguagePicker = true },
+                supportingContent = { Text(stringResource(language.label)) },
+                trailingContent = { Icon(Icons.AutoMirrored.Rounded.ArrowForward, contentDescription = null) },
+            ) { Text(stringResource(R.string.app_language)) }
+            HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
             SettingsSwitch(
                 title = stringResource(R.string.show_shuffle_button),
                 description = stringResource(R.string.show_shuffle_button_description),
@@ -135,6 +156,37 @@ fun SettingsScreen(
                 }
             }
         }
+    }
+    if (showLanguagePicker) {
+        AlertDialog(
+            onDismissRequest = { showLanguagePicker = false },
+            title = { Text(stringResource(R.string.app_language)) },
+            text = {
+                Column(Modifier.selectableGroup()) {
+                    AppLanguage.entries.forEach { option ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth().selectable(
+                                selected = option == language,
+                                role = Role.RadioButton,
+                                onClick = {
+                                    showLanguagePicker = false
+                                    language = option
+                                    option.apply()
+                                },
+                            ).padding(vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(16.dp),
+                        ) {
+                            RadioButton(selected = option == language, onClick = null)
+                            Text(stringResource(option.label))
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showLanguagePicker = false }) { Text(stringResource(R.string.cancel)) }
+            },
+        )
     }
 }
 

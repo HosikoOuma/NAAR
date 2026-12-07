@@ -9,6 +9,8 @@ import android.provider.MediaStore
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import cum.nkds.naar.NaarApplication
+import cum.nkds.naar.R
+import cum.nkds.naar.localization.localizedString
 import cum.nkds.naar.data.GalleryMedia
 import cum.nkds.naar.data.GalleryPreferences
 import cum.nkds.naar.data.MediaAccess
@@ -18,6 +20,7 @@ import cum.nkds.naar.data.tags.MediaIndex
 import cum.nkds.naar.data.tags.MediaStoreInstanceId
 import cum.nkds.naar.data.tags.TagProjection
 import cum.nkds.naar.data.tags.TagRepository
+import cum.nkds.naar.data.tags.TagEditException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -58,7 +61,7 @@ class GalleryViewModel internal constructor(
     private val tagProjection = combine(tagRepository.observeSnapshot(), mediaIndex) { snapshot, index ->
         TagProjection.build(snapshot, index)
     }.catch {
-        tagError.value = "Could not read saved tags."
+        tagError.value = getApplication<Application>().localizedString(R.string.tags_read_error)
         emit(TagProjection())
     }.flowOn(Dispatchers.Default)
 
@@ -108,7 +111,9 @@ class GalleryViewModel internal constructor(
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
-                tagError.value = error.message ?: "Could not save tags."
+                tagError.value = getApplication<Application>().localizedString(
+                    (error as? TagEditException)?.messageRes ?: R.string.tags_save_error,
+                )
             }
         }
     }
@@ -156,7 +161,10 @@ class GalleryViewModel internal constructor(
     }
 
     fun onAppResumed(access: MediaAccess) {
+        val accessChanged = access != mediaAccess
         onPermissionChanged(access)
+        // The same grants can now expose newly saved files or a different selected-media set.
+        if (!accessChanged && access.hasAccess) refresh()
     }
 
     fun refresh() {
@@ -202,7 +210,7 @@ class GalleryViewModel internal constructor(
                 } catch (cancelled: CancellationException) {
                     throw cancelled
                 } catch (_: Exception) {
-                    tagError.value = "Could not update tag references. Your saved tags are retained."
+                    tagError.value = getApplication<Application>().localizedString(R.string.tags_update_error)
                 }
             } catch (cancelled: CancellationException) {
                 throw cancelled

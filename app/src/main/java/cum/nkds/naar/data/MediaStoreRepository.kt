@@ -6,6 +6,8 @@ import android.content.Context
 import android.net.Uri
 import android.os.Bundle
 import android.provider.MediaStore
+import cum.nkds.naar.R
+import cum.nkds.naar.localization.localizedString
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.currentCoroutineContext
@@ -33,7 +35,7 @@ class MediaStoreRepository(
                 queryMedia(MediaStore.Video.Media.getContentUri(volume), MediaType.Video, version, media)
             }
         }
-        media.sortWith(compareByDescending<GalleryMedia> { it.dateTaken }.thenByDescending { it.id })
+        media.sortWith(compareByDescending<GalleryMedia> { it.dateAdded }.thenByDescending { it.id })
         media
     }
 
@@ -49,7 +51,7 @@ class MediaStoreRepository(
                 queryMedia(MediaStore.Video.Media.getContentUri(volume), MediaType.Video, version, media, trashed = true)
             }
         }
-        media.sortWith(compareByDescending<GalleryMedia> { it.dateTaken }.thenByDescending { it.id })
+        media.sortWith(compareByDescending<GalleryMedia> { it.dateAdded }.thenByDescending { it.id })
         media
     }
 
@@ -91,6 +93,7 @@ class MediaStoreRepository(
             null
         }
 
+        val untitledMedia = context.localizedString(R.string.untitled_media)
         contentResolver.query(collection, projection, queryArguments, null)?.use { cursor ->
             val idColumn = cursor.getColumnIndexOrThrow(MediaStore.Images.Media._ID)
             val nameColumn = cursor.getColumnIndex(MediaStore.Images.Media.DISPLAY_NAME)
@@ -117,8 +120,9 @@ class MediaStoreRepository(
                     GalleryMedia(
                         id = id,
                         uri = ContentUris.withAppendedId(collection, id),
-                        displayName = cursor.stringOrDefault(nameColumn, "Untitled media"),
+                        displayName = cursor.stringOrDefault(nameColumn, untitledMedia),
                         dateTaken = takenAt,
+                        dateAdded = addedAt.takeIf { it > 0L } ?: takenAt,
                         width = cursor.intOrZero(widthColumn),
                         height = cursor.intOrZero(heightColumn),
                         albumName = cursor.stringOrNull(albumColumn),

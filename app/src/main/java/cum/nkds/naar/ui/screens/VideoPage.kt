@@ -85,6 +85,7 @@ internal fun VideoPage(
     controlsVisible: Boolean,
     onTap: () -> Unit,
     pictureInPicture: VideoPictureInPictureState? = null,
+    onShowDetails: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val mediaBackdrop = LocalViewerMediaBackdrop.current
@@ -206,6 +207,7 @@ internal fun VideoPage(
                     mediaBackdrop?.let { Modifier.layerBackdrop(it) } ?: Modifier,
                 ),
                 onTap = onTap,
+                onSwipeUp = onShowDetails,
             ) { modifier ->
                 AndroidView(
                     factory = { viewContext ->

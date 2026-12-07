@@ -31,7 +31,7 @@ import org.junit.Assume.assumeNotNull
 import org.junit.Rule
 import org.junit.Test
 
-class MediaDetailsDialogTest {
+class MediaDetailsSheetTest {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
     private val resolver = InstrumentationRegistry.getInstrumentation().targetContext.contentResolver
     private val createdUris = mutableListOf<Uri>()
@@ -75,14 +75,14 @@ class MediaDetailsDialogTest {
         val photo = photo()
         requireWallpaperEditor(photo)
         var launched: Intent? = null
-        var showDialog by mutableStateOf(true)
+        var showSheet by mutableStateOf(true)
         val context = object : ContextWrapper(compose.activity) {
             override fun startActivity(intent: Intent) { launched = intent }
         }
         compose.setContent {
             CompositionLocalProvider(LocalContext provides context) {
                 NaarTheme {
-                    if (showDialog) MediaDetailsDialog(photo, onDismiss = { showDialog = false })
+                    if (showSheet) MediaDetailsSheet(photo, onDismiss = { showSheet = false })
                 }
             }
         }
@@ -97,13 +97,13 @@ class MediaDetailsDialogTest {
             assertEquals(photo.uri, intent.data)
             assertEquals(photo.uri, intent.clipData!!.getItemAt(0).uri)
             assertTrue(intent.flags and Intent.FLAG_GRANT_READ_URI_PERMISSION != 0)
-            assertFalse(showDialog)
+            assertFalse(showSheet)
         }
         compose.onNodeWithText("Media information").assertDoesNotExist()
     }
 
     @Test
-    fun anUnavailableWallpaperEditorKeepsTheInformationDialogOpen() {
+    fun anUnavailableWallpaperEditorKeepsTheInformationSheetOpen() {
         val photo = photo()
         requireWallpaperEditor(photo)
         var attempted = false
@@ -116,7 +116,7 @@ class MediaDetailsDialogTest {
         }
         compose.setContent {
             CompositionLocalProvider(LocalContext provides context) {
-                NaarTheme { MediaDetailsDialog(photo, onDismiss = { dismissed = true }) }
+                NaarTheme { MediaDetailsSheet(photo, onDismiss = { dismissed = true }) }
             }
         }
 
@@ -132,7 +132,7 @@ class MediaDetailsDialogTest {
     fun videosAndTrashedPhotosDoNotOfferWallpaperInstallation() {
         val photo = photo()
         var media by mutableStateOf(photo.copy(type = MediaType.Video, mimeType = "video/mp4"))
-        compose.setContent { NaarTheme { MediaDetailsDialog(media, onDismiss = {}) } }
+        compose.setContent { NaarTheme { MediaDetailsSheet(media, onDismiss = {}) } }
         compose.onNodeWithText("Media information").assertIsDisplayed()
         compose.onNodeWithText("Set as wallpaper").assertDoesNotExist()
 

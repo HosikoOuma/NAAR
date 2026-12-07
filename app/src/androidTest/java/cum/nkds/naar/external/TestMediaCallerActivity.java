@@ -17,8 +17,10 @@ public class TestMediaCallerActivity extends Activity {
         setContentView(text);
         if (savedInstanceState == null) {
             Uri uri = Uri.parse(getIntent().getStringExtra("uri"));
+            String viewerPackage = getIntent().getStringExtra("viewerPackage");
+            if (viewerPackage == null) throw new IllegalArgumentException("Missing viewerPackage");
             Intent view = new Intent(Intent.ACTION_VIEW);
-            view.setClassName("cum.nkds.naar", "cum.nkds.naar.ExternalMediaActivity");
+            view.setClassName(viewerPackage, "cum.nkds.naar.ExternalMediaActivity");
             view.setDataAndType(uri, "image/png");
             view.setClipData(ClipData.newRawUri("photo", uri));
             view.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);

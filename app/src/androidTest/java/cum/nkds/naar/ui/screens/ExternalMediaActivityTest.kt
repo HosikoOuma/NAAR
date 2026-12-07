@@ -9,11 +9,13 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
+import androidx.compose.ui.test.swipeUp
 import androidx.core.content.FileProvider
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
@@ -78,7 +80,9 @@ class ExternalMediaActivityTest {
             compose.onNodeWithContentDescription("File actions").assertDoesNotExist()
             compose.onNodeWithContentDescription("Share media").assertIsDisplayed()
             compose.onNodeWithText("Allow photo and video access").assertDoesNotExist()
-            compose.onNodeWithContentDescription("Media information").performClick()
+            compose.onNodeWithTag("viewer_media").performTouchInput {
+                swipeUp(startY = height * 0.65f, endY = height * 0.30f)
+            }
             compose.onNodeWithText("image/png").assertIsDisplayed()
             compose.waitUntil(10_000) { compose.onAllNodesWithText("32 × 48 px").fetchSemanticsNodes().isNotEmpty() }
             compose.onNodeWithText("32 × 48 px").assertIsDisplayed()
@@ -96,12 +100,15 @@ class ExternalMediaActivityTest {
         context.startActivity(Intent().apply {
             setClassName(instrumentation.context.packageName, TestMediaCallerActivity::class.java.name)
             putExtra("uri", uri.toString())
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            putExtra("viewerPackage", context.packageName)
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
         })
         try {
             compose.waitUntil(10_000) { compose.onAllNodesWithText(name).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty() }
             context.contentResolver.openAssetFileDescriptor(uri, "r").use { assertNotNull(it) }
-            compose.onNodeWithContentDescription("Media information").performClick()
+            compose.onNodeWithTag("viewer_media").performTouchInput {
+                swipeUp(startY = height * 0.65f, endY = height * 0.30f)
+            }
             compose.waitUntil(10_000) { compose.onAllNodesWithText("32 × 48 px").fetchSemanticsNodes().isNotEmpty() }
             compose.onNodeWithText("32 × 48 px").assertIsDisplayed()
             compose.onNodeWithText("Done").performClick()

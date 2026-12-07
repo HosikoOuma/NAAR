@@ -1,6 +1,11 @@
 <resources>
-    <string name="app_name">NAAR</string>
-    <string name="tab_photos">Gallery</string>
+    <string name="app_name" translatable="false">NAAR</string>
+    <string name="welcome_title">Welcome</string>
+    <string name="welcome_permission_message">Permission is required to use the app</string>
+    <string name="welcome_permission_description">Allow NAAR to access your photos and videos to display them in the gallery.</string>
+    <string name="welcome_grant_permission">Grant permission</string>
+    <string name="welcome_permission_denied">Access has not been granted. Tap the button to try again.</string>
+    <string name="tab_photos">Media</string>
     <string name="tab_albums">Albums</string>
     <string name="tab_search">Search</string>
     <string name="tab_trash">Trash</string>
@@ -21,6 +26,7 @@
     <string name="viewer_media_details">%1$s · %2$s</string>
     <string name="scroll_gallery">Scroll gallery</string>
     <string name="scrolling_media_date">Media date: %1$s</string>
+    <string name="scrolling_media_added_date">Date added: %1$s</string>
     <string name="back">Back</string>
     <string name="share_photo">Share media</string>
     <string name="share_media_error">Could not share this media. Check file access and try again.</string>
@@ -101,6 +107,47 @@
     <string name="choose_another_tag">Choose another tag or check media access.</string>
     <string name="tag_backups">Database backups</string>
     <string name="settings">Settings</string>
+    <string name="app_language">App language</string>
+    <string name="language_system">Follow system</string>
+    <string name="language_english" translatable="false">English</string>
+    <string name="language_russian" translatable="false">Русский</string>
+    <string name="tags_read_error">Could not read saved tags.</string>
+    <string name="tags_save_error">Could not save tags. Please try again.</string>
+    <string name="tags_update_error">Could not update tag references. Your saved tags are retained.</string>
+    <string name="tag_name_required">Enter a tag name.</string>
+    <string name="tag_name_too_long">Tag names can contain up to 512 characters.</string>
+    <string name="tag_name_exists">A tag with this name already exists.</string>
+    <string name="tag_unavailable">This tag no longer exists.</string>
+    <string name="tag_media_location_unavailable">This media has no reliable storage location yet. Refresh the gallery and try again.</string>
+    <string name="backup_export_description">Save all tags, media references and assignments, including unavailable media and unused tags. Photo and video files are not included.</string>
+    <string name="backup_create">Create database backup</string>
+    <string name="backup_import_description">Import a NAAR database backup or an older JSON tag backup. Review the analysis before importing; saved data will be merged.</string>
+    <string name="backup_choose">Choose backup to import</string>
+    <string name="backup_analysis">Analysis</string>
+    <string name="backup_analysis_counts">Tags: %1$d · Media references: %2$d · Assignments: %3$d</string>
+    <string name="backup_available_media">Available photos and videos: %1$d</string>
+    <string name="backup_matched_counts">Matched references: %1$d · Matched assignments: %2$d</string>
+    <string name="backup_unmatched_counts">Unmatched references: %1$d · Unmatched assignments: %2$d</string>
+    <string name="backup_filename_candidates">Unmatched filenames — one candidate: %1$d; several candidates: %2$d; no candidates: %3$d.</string>
+    <string name="backup_unmatched_description">Filename candidates are not linked automatically. All unmatched references and their tags will be saved.</string>
+    <string name="backup_limited_access">Media access is limited or unavailable. Counts cover only the media NAAR can currently read.</string>
+    <string name="backup_import">Import</string>
+    <string name="backup_import_result">Import result</string>
+    <string name="backup_result_tags">Tags: added %1$d, already saved %2$d</string>
+    <string name="backup_result_references">References: added %1$d, already saved %2$d</string>
+    <string name="backup_result_assignments">Assignments: added %1$d, already saved %2$d</string>
+    <string name="backup_result_unmatched">Unmatched references retained: %1$d.</string>
+    <string name="backup_creating">Creating database backup…</string>
+    <string name="backup_saved">Database backup saved. Tags: %1$d, media references: %2$d, assignments: %3$d.</string>
+    <string name="backup_reading">Reading and checking backup…</string>
+    <string name="backup_checking_media">Checking current media…</string>
+    <string name="backup_media_changed">Media availability changed. Review the updated analysis and tap Import again.</string>
+    <string name="backup_saving_tags">Saving tags…</string>
+    <string name="backup_saving_references">Saving media references: %1$d of %2$d…</string>
+    <string name="backup_import_complete">Import complete.</string>
+    <string name="backup_reading_media">Reading available media…</string>
+    <string name="backup_cancelled">Operation cancelled.</string>
+    <string name="backup_failed">Could not process this backup. Check that the file is a valid NAAR backup, that it is accessible and that there is enough free space.</string>
     <string name="app_updates">App updates</string>
     <string name="installed_version">Installed version: %1$s</string>
     <string name="check_for_updates">Check for updates</string>
@@ -169,11 +216,13 @@
     <string name="media_transfer_name_conflicts">Existing files are kept. Files with the same name receive a numeric suffix.</string>
     <string name="create_folder">Create folder</string>
     <string name="folder_name">Folder name</string>
+    <string name="folder_name_invalid">Enter a valid folder name (up to 255 bytes, without /, \\ or :).</string>
     <string name="folder_location">%1$s · %2$s</string>
     <string name="create_folder_location">The folder will be created inside DCIM on internal storage, for photos and videos.</string>
     <string name="create_folder_error">Could not create the folder. Check storage access and free space.</string>
     <string name="folder_created">Folder created: %1$s</string>
     <string name="empty_folder_title">This folder is empty</string>
+    <string name="untitled_media">Untitled media</string>
     <string name="empty_folder_message">Select photos or videos in the gallery, then use File actions to move or copy them here.</string>
     <string name="media_transfer_in_progress">Organizing media</string>
     <string name="media_transfer_progress">Processed %1$d of %2$d</string>
@@ -188,6 +237,7 @@
     <string name="sort_and_filter">Sort and filter</string>
     <string name="sort_by">Sort by</string>
     <string name="sort_date">Date taken</string>
+    <string name="sort_date_added">Date added</string>
     <string name="sort_name">Name</string>
     <string name="sort_size">File size</string>
     <string name="sort_count">Item count</string>

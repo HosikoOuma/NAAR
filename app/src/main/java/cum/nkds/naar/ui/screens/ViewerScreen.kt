@@ -16,7 +16,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Share
-import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.ExperimentalMaterial3Api
 import cum.nkds.naar.ui.glass.LiquidAlertDialog as AlertDialog
@@ -45,8 +44,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -59,11 +63,10 @@ import cum.nkds.naar.data.shareMedia
 import cum.nkds.naar.ui.components.MediaZoomState
 import cum.nkds.naar.ui.components.ViewerSystemBars
 import cum.nkds.naar.ui.components.rememberVideoPictureInPictureState
-import cum.nkds.naar.ui.components.MediaDetailsDialog
+import cum.nkds.naar.ui.components.MediaDetailsSheet
 import cum.nkds.naar.ui.components.BrowseIconButton
 import cum.nkds.naar.ui.components.rememberViewerColorMode
 import cum.nkds.naar.ui.components.TagDialog
-import cum.nkds.naar.ui.components.TagGlyph
 import cum.nkds.naar.ui.components.MediaFileActionsMenu
 import cum.nkds.naar.data.tags.Tag
 import cum.nkds.naar.ui.glass.LocalLiquidBackdrop
@@ -121,6 +124,10 @@ fun ViewerScreen(
     val context = LocalContext.current
     val pictureInPicture = rememberVideoPictureInPictureState()
     val inPictureInPicture = pictureInPicture?.isActive == true
+    val onShowDetails: (() -> Unit)? = if (isCurrentDestination && !inPictureInPicture && !showDetails) {
+        { showDetails = true }
+    } else null
+    val informationLabel = stringResource(R.string.media_information)
     val toggleControls = { controlsVisible = !controlsVisible }
     val mediaBackdrop = rememberLayerBackdrop {
         drawRect(Color.Black)
@@ -132,10 +139,10 @@ fun ViewerScreen(
         drawContent()
     }
 
-    ViewerSystemBars(controlsVisible = controlsVisible && !inPictureInPicture, isActive = isCurrentDestination)
+    ViewerSystemBars(controlsVisible = (controlsVisible || showDetails) && !inPictureInPicture, isActive = isCurrentDestination)
     val colorModeRedraw = rememberViewerColorMode(imageInfo = imageInfo, isActive = isCurrentDestination)
-    if (showDetails && currentMedia != null && !inPictureInPicture) {
-        MediaDetailsDialog(media = currentMedia, imageInfo = imageInfo, onDismiss = { showDetails = false })
+    if (showDetails && currentMedia != null && isCurrentDestination && !inPictureInPicture) {
+        MediaDetailsSheet(media = currentMedia, imageInfo = imageInfo, onDismiss = { showDetails = false })
     }
     if (showTags && currentMedia != null && !inPictureInPicture) {
         TagDialog(
@@ -213,9 +220,16 @@ fun ViewerScreen(
             when {
                 media.isNotEmpty() -> HorizontalPager(
                     state = pagerState,
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier.fillMaxSize().testTag("viewer_media").semantics {
+                        if (onShowDetails != null) {
+                            customActions = listOf(CustomAccessibilityAction(informationLabel) {
+                                onShowDetails()
+                                true
+                            })
+                        }
+                    },
                     key = { page -> media[page].key },
-                    userScrollEnabled = !zoomState.isZoomed && !inPictureInPicture,
+                    userScrollEnabled = !zoomState.isZoomed && !inPictureInPicture && !showDetails,
                 ) { page ->
                     val item = media[page]
                     if (page == currentIndex) {
@@ -228,6 +242,7 @@ fun ViewerScreen(
                                     controlsVisible = controlsVisible,
                                     onTap = toggleControls,
                                     pictureInPicture = pictureInPicture,
+                                    onShowDetails = onShowDetails,
                                 )
                             } else {
                                 ImagePage(
@@ -237,6 +252,7 @@ fun ViewerScreen(
                                     onDisplayInfo = { imageInfo = it },
                                     colorModeRedraw = colorModeRedraw,
                                     onTap = toggleControls,
+                                    onShowDetails = onShowDetails,
                                 )
                             }
                         }
@@ -301,22 +317,11 @@ fun ViewerScreen(
                             }
                         } else if (allowMediaManagement) {
                             BrowseIconButton(
-                                description = stringResource(R.string.tags),
-                                onClick = { showTags = true },
-                            ) { TagGlyph(Color.White, Modifier.size(24.dp)) }
-                            BrowseIconButton(
                                 description = stringResource(R.string.delete_short),
                                 onClick = { showTrashConfirmation = true },
                             ) {
                                 Icon(Icons.Rounded.Delete, contentDescription = null, tint = Color.White)
                             }
-                        }
-                    IconButton(onClick = { showDetails = true }, surfaceColor = Color.Transparent) {
-                            Icon(
-                                imageVector = Icons.Rounded.Info,
-                                contentDescription = stringResource(R.string.media_information),
-                                tint = Color.White,
-                            )
                         }
                         IconButton(
                             onClick = { shareMedia(context, listOf(currentMedia)) },
@@ -332,8 +337,10 @@ fun ViewerScreen(
                             MediaFileActionsMenu(
                                 onMove = { onMoveMedia(currentMedia) },
                                 onCopy = { onCopyMedia(currentMedia) },
+                                onTags = { showTags = true },
                                 tint = Color.White,
                                 surfaceColor = Color.Transparent,
+                                menuContainerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.50f),
                             )
                         }
                     }
@@ -356,9 +363,10 @@ private fun ViewerTitle(media: GalleryMedia?, index: Int, total: Int) {
         Text(stringResource(R.string.photo_viewer), color = Color.White)
         return
     }
-    val formattedDate = remember(media.dateTaken) {
+    val locale = LocalConfiguration.current.locales[0]
+    val formattedDate = remember(media.dateTaken, locale) {
         media.dateTaken.takeIf { it > 0 }?.let {
-            DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(it))
+            DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT, locale).format(Date(it))
         }
     }
 

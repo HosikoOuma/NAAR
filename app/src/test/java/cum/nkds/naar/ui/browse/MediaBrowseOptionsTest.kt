@@ -38,6 +38,15 @@ class MediaBrowseOptionsTest {
         assertEquals(options, MediaBrowseOptions.decode("Name,true,Videos,20000,20010"))
         assertEquals(MediaBrowseOptions(MediaSort.Name, true), options.clearFilters())
         assertEquals(MediaBrowseOptions(), MediaBrowseOptions.decode(null))
-        assertEquals(MediaSort.Date, options.copy(sort = MediaSort.Count).forMedia().sort)
+        assertEquals(MediaSort.DateAdded, options.copy(sort = MediaSort.Count).forMedia().sort)
+    }
+
+    @Test
+    fun recentMediaIsTheDefaultAndAnExplicitCaptureDateChoiceStillRestores() {
+        assertEquals(MediaSort.DateAdded, MediaBrowseOptions().sort)
+        assertEquals(MediaSort.DateAdded, MediaBrowseOptions.decode("unknown,false,All,").sort)
+        assertEquals(MediaSort.Date, MediaBrowseOptions.decode("Date,false,All,").sort)
+        val recent = MediaBrowseOptions(sort = MediaSort.DateAdded, reversed = true)
+        assertEquals(recent, MediaBrowseOptions.decode(recent.encode()))
     }
 }

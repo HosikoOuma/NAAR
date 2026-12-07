@@ -62,6 +62,7 @@ fun AlbumScreen(
                 else -> key(browseState.options) {
                     MediaGrid(
                         media = media,
+                        sort = browseState.options.sort,
                         selection = selection,
                         onShuffleClick = onShuffleMedia?.let { shuffle -> { shuffle(media) } },
                     ) { index -> onMediaClick(media, index) }

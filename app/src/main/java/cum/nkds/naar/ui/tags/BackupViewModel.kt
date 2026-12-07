@@ -5,6 +5,8 @@ import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import cum.nkds.naar.NaarApplication
+import cum.nkds.naar.R
+import cum.nkds.naar.localization.localizedString
 import cum.nkds.naar.data.MediaStoreRepository
 import cum.nkds.naar.data.readMediaAccess
 import cum.nkds.naar.data.tags.BackupAnalysis
@@ -47,14 +49,14 @@ class BackupViewModel(application: Application) : AndroidViewModel(application) 
     private val _state = MutableStateFlow(BackupUiState())
     val state = _state.asStateFlow()
 
-    fun export(uri: Uri) = runOperation("Creating database backup…") {
+    fun export(uri: Uri) = runOperation(app.localizedString(R.string.backup_creating)) {
         val snapshot = BackupExporter(app, app.tagRepository).export(uri)
         _state.update {
-            it.copy(message = "Database backup saved: ${snapshot.tags.size} tags, ${snapshot.media.size} media references, ${snapshot.assignments.size} assignments.")
+            it.copy(message = app.localizedString(R.string.backup_saved, snapshot.tags.size, snapshot.media.size, snapshot.assignments.size))
         }
     }
 
-    fun analyze(uri: Uri) = runOperation("Reading and checking backup…") {
+    fun analyze(uri: Uri) = runOperation(app.localizedString(R.string.backup_reading)) {
         prepared = null
         _state.update { it.copy(analysis = null, report = null) }
         val backup = withContext(Dispatchers.IO) {
@@ -73,25 +75,25 @@ class BackupViewModel(application: Application) : AndroidViewModel(application) 
 
     fun importPrepared() {
         val backup = prepared ?: return
-        runOperation("Checking current media…") {
+        runOperation(app.localizedString(R.string.backup_checking_media)) {
             // Never use the counts or catalogue from an earlier analysis to commit.
             val index = freshIndex()
             val analysis = withContext(Dispatchers.Default) { analyzeBackup(backup, index) }
             if (analysis != _state.value.analysis) {
-                _state.update { it.copy(analysis = analysis, message = "Media availability changed. Review the updated analysis and tap Import again.") }
+                _state.update { it.copy(analysis = analysis, message = app.localizedString(R.string.backup_media_changed)) }
                 return@runOperation
             }
-            _state.update { it.copy(phase = "Saving tags…") }
+            _state.update { it.copy(phase = app.localizedString(R.string.backup_saving_tags)) }
             val report = importer.merge(backup, index) { written, total ->
-                _state.update { it.copy(phase = "Saving media references: $written of $total…") }
+                _state.update { it.copy(phase = app.localizedString(R.string.backup_saving_references, written, total)) }
             }
-            _state.update { it.copy(report = report, analysis = analysis, message = "Import complete.") }
+            _state.update { it.copy(report = report, analysis = analysis, message = app.localizedString(R.string.backup_import_complete)) }
         }
     }
 
     private suspend fun freshIndex(): MediaIndex {
         val access = readMediaAccess(app)
-        _state.update { it.copy(phase = "Reading available media…", limitedAccess = !access.hasAccess || access.isLimited) }
+        _state.update { it.copy(phase = app.localizedString(R.string.backup_reading_media), limitedAccess = !access.hasAccess || access.isLimited) }
         val media = if (access.hasAccess) MediaStoreRepository(app).getMedia(access) else emptyList()
         val storeFingerprint = withContext(Dispatchers.IO) { MediaStoreInstanceId.get(app) }
         _state.update { it.copy(accessibleMedia = media.size) }
@@ -109,10 +111,10 @@ class BackupViewModel(application: Application) : AndroidViewModel(application) 
             try {
                 action()
             } catch (cancelled: CancellationException) {
-                _state.update { it.copy(message = "Operation cancelled.") }
+                _state.update { it.copy(message = app.localizedString(R.string.backup_cancelled)) }
                 throw cancelled
             } catch (error: Exception) {
-                _state.update { it.copy(message = "Operation failed: ${error.message ?: "Could not process this document."}") }
+                _state.update { it.copy(message = app.localizedString(R.string.backup_failed)) }
             } finally {
                 _state.update { it.copy(busy = false, phase = "") }
             }

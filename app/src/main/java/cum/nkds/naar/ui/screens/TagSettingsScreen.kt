@@ -118,17 +118,17 @@ fun TagSettingsScreen(
 
             HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
             Text(stringResource(R.string.tag_backups), style = MaterialTheme.typography.titleLarge)
-            Text("Save all tags, media references and assignments, including unavailable media and unused tags. Photo and video files are not included.")
+            Text(stringResource(R.string.backup_export_description))
             Button(
                 onClick = {
                     val timestamp = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd_HH-mm-ss"))
                     savePicker.launch("naar-database-$timestamp.json")
                 },
                 enabled = !state.busy,
-            ) { Text("Create database backup") }
-            Text("Import a NAAR database backup or an older JSON tag backup. Review the analysis before importing; saved data will be merged.")
+            ) { Text(stringResource(R.string.backup_create)) }
+            Text(stringResource(R.string.backup_import_description))
             Button(onClick = { picker.launch(arrayOf("*/*")) }, enabled = !state.busy) {
-                Text("Choose backup to import")
+                Text(stringResource(R.string.backup_choose))
             }
             if (state.busy) {
                 CircularProgressIndicator()
@@ -136,24 +136,24 @@ fun TagSettingsScreen(
                 TextButton(onClick = model::cancel) { Text(stringResource(R.string.cancel)) }
             }
             state.analysis?.let { analysis ->
-                Text("Analysis", style = MaterialTheme.typography.titleMedium)
-                Text("${analysis.tags} tags · ${analysis.references} media references · ${analysis.assignments} assignments")
-                Text("${state.accessibleMedia} available photos and videos")
-                Text("${analysis.matched} matched references · ${analysis.matchedAssignments} matched assignments")
-                Text("${analysis.unmatched} unmatched references · ${analysis.assignments - analysis.matchedAssignments} unmatched assignments")
-                Text("Unmatched filenames: ${analysis.singleNameCandidate} with one candidate, ${analysis.multipleNameCandidates} with several, ${analysis.noNameCandidates} with none.")
-                Text("Filename candidates are not linked automatically. All unmatched references and their tags will be saved.")
+                Text(stringResource(R.string.backup_analysis), style = MaterialTheme.typography.titleMedium)
+                Text(stringResource(R.string.backup_analysis_counts, analysis.tags, analysis.references, analysis.assignments))
+                Text(stringResource(R.string.backup_available_media, state.accessibleMedia))
+                Text(stringResource(R.string.backup_matched_counts, analysis.matched, analysis.matchedAssignments))
+                Text(stringResource(R.string.backup_unmatched_counts, analysis.unmatched, analysis.assignments - analysis.matchedAssignments))
+                Text(stringResource(R.string.backup_filename_candidates, analysis.singleNameCandidate, analysis.multipleNameCandidates, analysis.noNameCandidates))
+                Text(stringResource(R.string.backup_unmatched_description))
                 if (state.limitedAccess) {
-                    Text("Media access is limited or unavailable. Counts cover only the media NAAR can currently read.")
+                    Text(stringResource(R.string.backup_limited_access))
                 }
-                Button(onClick = model::importPrepared, enabled = !state.busy) { Text("Import") }
+                Button(onClick = model::importPrepared, enabled = !state.busy) { Text(stringResource(R.string.backup_import)) }
             }
             state.report?.let { report ->
-                Text("Import result", style = MaterialTheme.typography.titleMedium)
-                Text("Tags: ${report.addedTags} added, ${report.existingTags} already saved")
-                Text("References: ${report.addedReferences} added, ${report.existingReferences} already saved")
-                Text("Assignments: ${report.addedAssignments} added, ${report.existingAssignments} already saved")
-                Text("${report.unmatchedReferences} references remain unmatched and retained.")
+                Text(stringResource(R.string.backup_import_result), style = MaterialTheme.typography.titleMedium)
+                Text(stringResource(R.string.backup_result_tags, report.addedTags, report.existingTags))
+                Text(stringResource(R.string.backup_result_references, report.addedReferences, report.existingReferences))
+                Text(stringResource(R.string.backup_result_assignments, report.addedAssignments, report.existingAssignments))
+                Text(stringResource(R.string.backup_result_unmatched, report.unmatchedReferences))
             }
             state.message?.let { Text(it) }
         }

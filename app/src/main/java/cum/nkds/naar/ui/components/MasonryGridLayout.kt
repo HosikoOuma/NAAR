@@ -18,6 +18,7 @@ internal class MasonryGridLayout(
     columns: Int,
     val padding: Int,
     val spacing: Int,
+    val topPadding: Int = padding,
 ) {
     val items: List<MasonryGridItem>
     val contentHeight: Int
@@ -28,7 +29,7 @@ internal class MasonryGridLayout(
         val widths = IntArray(columns) { availableWidth / columns + if (it < availableWidth % columns) 1 else 0 }
         val lefts = IntArray(columns) { padding }
         for (column in 1 until columns) lefts[column] = lefts[column - 1] + widths[column - 1] + spacing
-        val bottoms = IntArray(columns) { padding }
+        val bottoms = IntArray(columns) { topPadding }
         items = aspectRatios.map { ratio ->
             var column = 0
             for (candidate in 1 until columns) {
@@ -39,7 +40,7 @@ internal class MasonryGridLayout(
                 bottoms[column] = it.bottom + spacing
             }
         }
-        contentHeight = if (items.isEmpty()) padding * 2 else bottoms.max() - spacing + padding
+        contentHeight = if (items.isEmpty()) topPadding + padding else bottoms.max() - spacing + padding
         maxItemHeight = items.maxOfOrNull { it.height } ?: 0
     }
 

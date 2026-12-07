@@ -36,7 +36,7 @@ internal class MasonryGridState : ScrollableState {
     }
 
     val maxScrollOffset: Int get() = ((layout?.contentHeight ?: 0) + bottomPadding - viewportHeight).coerceAtLeast(0)
-    val scrollViewportSize: Int get() = (viewportHeight - (layout?.padding ?: 0) * 2).coerceAtLeast(0)
+    val scrollViewportSize: Int get() = (viewportHeight - (layout?.topPadding ?: 0) - (layout?.padding ?: 0)).coerceAtLeast(0)
     val firstVisibleItemIndex: Int?
         get() = layout?.visibleIndices(scrollOffset.roundToInt(), viewportHeight)?.firstOrNull()
     override val isScrollInProgress: Boolean get() = scrolling.isScrollInProgress
@@ -59,7 +59,7 @@ internal class MasonryGridState : ScrollableState {
         scroll(MutatePriority.UserInput) {
             val currentLayout = layout ?: return@scroll
             val item = currentLayout.items.getOrNull(index) ?: return@scroll
-            scrollBy(item.y - currentLayout.padding - scrollOffset)
+            scrollBy(item.y - currentLayout.topPadding - scrollOffset)
         }
     }
 
@@ -89,10 +89,10 @@ internal class MasonryGridState : ScrollableState {
     }
 
     fun updateLayout(next: MasonryGridLayout, nextKeys: List<String>, height: Int, contentBottomPadding: Int = 0) {
-        // Layout changes preserve the first visible media by key, including after resizing.
+        // Preserve the current media while browsing; stay at the top when new files arrive there.
         Snapshot.withoutReadObservation {
             if (layout !== next || keys !== nextKeys) {
-                val anchor = restoredAnchor ?: anchor()
+                val anchor = restoredAnchor ?: if (scrollOffset == 0f) null else anchor()
                 layout = next
                 keys = nextKeys
                 if (next.items.isNotEmpty()) {
@@ -100,7 +100,7 @@ internal class MasonryGridState : ScrollableState {
                         val index = nextKeys.indexOf(anchor.key).takeIf { it >= 0 }
                             ?: anchor.index.coerceIn(next.items.indices)
                         val item = next.items[index]
-                        scrollOffset = item.y - next.padding + anchor.offset * item.width
+                        scrollOffset = item.y - next.topPadding + anchor.offset * item.width
                     }
                     restoredAnchor = null
                 } else {
@@ -118,7 +118,7 @@ internal class MasonryGridState : ScrollableState {
         val index = currentLayout.visibleIndices(scrollOffset.roundToInt(), viewportHeight).firstOrNull()
             ?: return restoredAnchor
         val item = currentLayout.items[index]
-        return Anchor(keys.getOrNull(index), index, (scrollOffset - item.y + currentLayout.padding) / item.width)
+        return Anchor(keys.getOrNull(index), index, (scrollOffset - item.y + currentLayout.topPadding) / item.width)
     }
 
     private data class Anchor(val key: String?, val index: Int, val offset: Float)

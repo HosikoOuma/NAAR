@@ -30,6 +30,9 @@ import androidx.compose.material3.Text
 import cum.nkds.naar.ui.glass.LiquidTextButton as TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
@@ -39,19 +42,23 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.Dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import cum.nkds.naar.NaarApplication
 import cum.nkds.naar.R
 import cum.nkds.naar.data.GalleryMedia
 import cum.nkds.naar.data.GalleryPreferences
 import cum.nkds.naar.ui.browse.MediaBrowseState
+import cum.nkds.naar.ui.browse.MediaSort
 import cum.nkds.naar.ui.browse.MediaSelectionActions
 import cum.nkds.naar.ui.browse.MediaSelectionState
 import cum.nkds.naar.ui.browse.rememberMediaSelectionState
@@ -89,9 +96,12 @@ fun GalleryScreen(
         if (uiState.hasPermission) visibleMedia else emptyList(), browseState.options, uiState.selectedTagId,
     )
     val scrollBehavior = rememberBrowseScrollBehavior()
+    val contentBackdrop = rememberLayerBackdrop()
+    var tagBarHeight by remember { mutableIntStateOf(0) }
+    val tagBarPadding = if (uiState.tags.isEmpty()) 0.dp else with(LocalDensity.current) { tagBarHeight.toDp() }
     Column(modifier = Modifier.fillMaxSize().nestedScroll(scrollBehavior.nestedScrollConnection)) {
         SelectableMediaTopBar(
-            title = stringResource(R.string.app_name),
+            title = stringResource(R.string.tab_photos),
             state = browseState,
             enabled = uiState.hasPermission,
             scrollBehavior = scrollBehavior,
@@ -105,51 +115,65 @@ fun GalleryScreen(
                 }
             },
         )
-        if (uiState.tags.isNotEmpty()) {
-            LazyRow(contentPadding = PaddingValues(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                item { FilterChip(selected = uiState.selectedTagId == null, onClick = { onSelectTag(null) }, label = { Text(stringResource(R.string.all_media)) }) }
-                items(uiState.tags, key = { it.id }) { tag ->
-                    FilterChip(selected = uiState.selectedTagId == tag.id, onClick = { onSelectTag(tag.id) }, label = { Text(tag.name) })
-                }
-            }
-        }
-        if (!uiState.hasPermission) {
-            Box(modifier = Modifier.weight(1f)) { MediaPermissionContent(onRequestPermission) }
-        } else {
-            Column(modifier = Modifier.fillMaxWidth().weight(1f)) {
-                if (uiState.canRequestMoreMedia) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        Text(
-                            text = stringResource(R.string.limited_media_access),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.weight(1f),
+        Box(modifier = Modifier.fillMaxWidth().weight(1f)) {
+            Column(
+                modifier = Modifier.fillMaxSize()
+                    .then(if (uiState.tags.isNotEmpty()) Modifier.layerBackdrop(contentBackdrop) else Modifier),
+            ) {
+                if (!uiState.hasPermission) {
+                    MediaPermissionContent(onRequestPermission)
+                } else {
+                    if (uiState.canRequestMoreMedia) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(start = 16.dp, top = tagBarPadding, end = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Text(
+                                text = stringResource(R.string.limited_media_access),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.weight(1f),
+                            )
+                            TextButton(onClick = onRequestPermission) {
+                                Text(stringResource(R.string.manage_media_access))
+                            }
+                        }
+                    }
+                    val media = visibleMedia
+                    when {
+                        uiState.isLoading && uiState.media.isEmpty() -> GalleryLoadingContent()
+                        uiState.hasError -> GalleryMessage(stringResource(R.string.gallery_load_error))
+                        uiState.visibleMedia.isEmpty() -> EmptyGalleryContent(
+                            title = stringResource(if (uiState.selectedTagId == null) R.string.empty_gallery_title else R.string.no_tagged_media),
+                            message = stringResource(if (uiState.selectedTagId == null) R.string.empty_gallery_message else R.string.choose_another_tag),
                         )
-                        TextButton(onClick = onRequestPermission) {
-                            Text(stringResource(R.string.manage_media_access))
+                        media == null -> GalleryLoadingContent()
+                        media.isEmpty() -> EmptyFilteredMediaContent(browseState)
+                        else -> key(browseState.options, uiState.selectedTagId) {
+                            MediaGrid(
+                                media = media,
+                                sort = browseState.options.sort,
+                                selection = selection,
+                                contentTopPadding = if (uiState.canRequestMoreMedia) 0.dp else tagBarPadding,
+                                onShuffleClick = onShuffleMedia?.let { shuffle -> { shuffle(media) } },
+                            ) { index -> onMediaClick(media, index) }
                         }
                     }
                 }
-                val media = visibleMedia
-                when {
-                    uiState.isLoading && uiState.media.isEmpty() -> GalleryLoadingContent()
-                    uiState.hasError -> GalleryMessage(stringResource(R.string.gallery_load_error))
-                    uiState.visibleMedia.isEmpty() -> EmptyGalleryContent(
-                        title = stringResource(if (uiState.selectedTagId == null) R.string.empty_gallery_title else R.string.no_tagged_media),
-                        message = stringResource(if (uiState.selectedTagId == null) R.string.empty_gallery_message else R.string.choose_another_tag),
-                    )
-                    media == null -> GalleryLoadingContent()
-                    media.isEmpty() -> EmptyFilteredMediaContent(browseState)
-                    else -> key(browseState.options, uiState.selectedTagId) {
-                        MediaGrid(
-                            media = media,
-                            selection = selection,
-                            onShuffleClick = onShuffleMedia?.let { shuffle -> { shuffle(media) } },
-                        ) { index -> onMediaClick(media, index) }
+            }
+            if (uiState.tags.isNotEmpty()) {
+                CompositionLocalProvider(LocalLiquidBackdrop provides contentBackdrop) {
+                    LazyRow(
+                        modifier = Modifier.fillMaxWidth().align(Alignment.TopCenter)
+                            .onSizeChanged { tagBarHeight = it.height },
+                        contentPadding = PaddingValues(horizontal = 12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        item { FilterChip(selected = uiState.selectedTagId == null, onClick = { onSelectTag(null) }, label = { Text(stringResource(R.string.all_media)) }) }
+                        items(uiState.tags, key = { it.id }) { tag ->
+                            FilterChip(selected = uiState.selectedTagId == tag.id, onClick = { onSelectTag(tag.id) }, label = { Text(tag.name) })
+                        }
                     }
                 }
             }
@@ -164,6 +188,8 @@ fun MediaGrid(
     preferences: GalleryPreferences = (LocalContext.current.applicationContext as NaarApplication).galleryPreferences,
     selection: MediaSelectionState? = null,
     onShuffleClick: (() -> Unit)? = null,
+    contentTopPadding: Dp = 0.dp,
+    sort: MediaSort = MediaSort.DateAdded,
     onMediaClick: (Int) -> Unit,
 ) {
     val gridState = rememberMasonryGridState()
@@ -208,9 +234,15 @@ fun MediaGrid(
             blurSettings = blurSettings,
             modifier = Modifier.fillMaxSize().layerBackdrop(gridBackdrop),
             selection = selection,
+            contentTopPadding = contentTopPadding,
             onMediaClick = onMediaClick,
         )
-        ScrollingMediaDateBubble(media = media, state = gridState)
+        ScrollingMediaDateBubble(
+            media = media,
+            sort = sort,
+            state = gridState,
+            modifier = Modifier.padding(top = contentTopPadding),
+        )
         GridScrollbar(state = gridState)
         if (showShuffleButton && onShuffleClick != null && media.isNotEmpty() && selection?.isActive != true) {
             val description = stringResource(R.string.shuffle_media)

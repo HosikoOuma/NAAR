@@ -14,6 +14,8 @@ import cum.nkds.naar.data.MediaFolder
 import cum.nkds.naar.data.MediaTransferMode
 import cum.nkds.naar.data.folderOrNull
 import cum.nkds.naar.data.sameLocation
+import cum.nkds.naar.data.isValidMediaFolderName
+import cum.nkds.naar.localization.localizedString
 import cum.nkds.naar.data.tags.MediaStoreInstanceId
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -111,7 +113,7 @@ class MediaFilesViewModel(application: Application) : AndroidViewModel(applicati
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
-                state.update { it.copy(folderPicker = null, message = error.message ?: text(R.string.folder_picker_error)) }
+                state.update { it.copy(folderPicker = null, message = text(R.string.folder_picker_error)) }
             }
         }
     }
@@ -122,6 +124,10 @@ class MediaFilesViewModel(application: Application) : AndroidViewModel(applicati
 
     fun createFolder(name: String) {
         if (state.value.creatingFolder) return
+        if (!isValidMediaFolderName(name.trim())) {
+            state.update { it.copy(folderError = text(R.string.folder_name_invalid)) }
+            return
+        }
         state.update { it.copy(creatingFolder = true, folderError = null) }
         viewModelScope.launch {
             try {
@@ -129,12 +135,12 @@ class MediaFilesViewModel(application: Application) : AndroidViewModel(applicati
                 state.update { it.copy(
                     folders = (it.folders + folder).distinctBy(MediaFolder::key),
                     showCreateFolder = false, creatingFolder = false,
-                    message = getApplication<Application>().getString(R.string.folder_created, folder.name),
+                    message = text(R.string.folder_created, folder.name),
                 ) }
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
-                state.update { it.copy(creatingFolder = false, folderError = error.message ?: text(R.string.create_folder_error)) }
+                state.update { it.copy(creatingFolder = false, folderError = text(R.string.create_folder_error)) }
             }
         }
     }
@@ -265,13 +271,13 @@ class MediaFilesViewModel(application: Application) : AndroidViewModel(applicati
 
     private fun finish(active: Batch, message: String? = null) {
         val result = message ?: buildString {
-            append(getApplication<Application>().getString(
+            append(text(
                 if (active.request.mode == MediaTransferMode.Move) R.string.media_moved_result else R.string.media_copied_result,
                 active.succeeded,
             ))
-            if (active.skipped > 0) append(" " + getApplication<Application>().getString(R.string.media_transfer_skipped, active.skipped))
-            if (active.failed > 0) append(" " + getApplication<Application>().getString(R.string.media_transfer_failed, active.failed))
-            if (active.retainedCopies > 0) append(" " + getApplication<Application>().getString(R.string.media_transfer_kept_copies, active.retainedCopies))
+            if (active.skipped > 0) append(" " + text(R.string.media_transfer_skipped, active.skipped))
+            if (active.failed > 0) append(" " + text(R.string.media_transfer_failed, active.failed))
+            if (active.retainedCopies > 0) append(" " + text(R.string.media_transfer_kept_copies, active.retainedCopies))
             if (active.tagErrors > 0) append(" " + text(R.string.media_transfer_tag_error))
         }
         batch = null
@@ -280,7 +286,7 @@ class MediaFilesViewModel(application: Application) : AndroidViewModel(applicati
         state.update { it.copy(busy = false, permission = null, message = result, revision = it.revision + 1) }
     }
 
-    private fun text(id: Int): String = getApplication<Application>().getString(id)
+    private fun text(id: Int, vararg arguments: Any): String = getApplication<Application>().localizedString(id, *arguments)
 
     private fun canMoveInPlace(media: GalleryMedia, folder: MediaFolder): Boolean =
         folder.documentUri == null && media.volumeName == folder.volumeName && folder.relativePath.substringBefore('/') != "Download"
