@@ -10,6 +10,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.doubleClick
 import androidx.compose.ui.test.hasClickAction
@@ -108,8 +109,8 @@ class ViewerInteractionTest {
         } finally {
             compose.mainClock.autoAdvance = true
         }
-        compose.onNodeWithText(media.displayName).assertIsDisplayed()
-        val viewer = compose.onNode(hasContentDescription(media.displayName) and !hasClickAction())
+        compose.onNodeWithTag("viewer_media").assertContentDescriptionEquals(media.displayName)
+        val viewer = compose.onNodeWithTag("viewer_media")
         val viewerNode = viewer.fetchSemanticsNode()
         val viewerHeight = viewerNode.size.height
         val viewerTop = viewerNode.positionInRoot.y
@@ -121,15 +122,25 @@ class ViewerInteractionTest {
             compose.runOnIdle { compose.activity.onBackPressedDispatcher.onBackPressed() }
             repeat(6) {
                 compose.mainClock.advanceTimeBy(32)
+                val returningThumbnail = thumbnail.fetchSemanticsNode()
+                val gridScale = returningThumbnail.boundsInRoot.width / returningThumbnail.size.width
+                // Navigation scales destinations around the window center; compare their insets at that scale.
+                val windowCenterY = viewerHeight / 2f
                 assertEquals(
                     "The returning grid must retain its top inset throughout the transition",
-                    thumbnailTop,
-                    thumbnail.fetchSemanticsNode().positionInRoot.y,
+                    windowCenterY + (thumbnailTop - windowCenterY) * gridScale,
+                    returningThumbnail.positionInRoot.y,
                     0.5f,
                 )
                 val exitingViewer = viewer.fetchSemanticsNode()
+                val viewerScale = exitingViewer.boundsInRoot.width / exitingViewer.size.width
                 assertEquals("The outgoing viewer must retain its full height", viewerHeight, exitingViewer.size.height)
-                assertEquals("The outgoing viewer must not move vertically", viewerTop, exitingViewer.positionInRoot.y, 0.5f)
+                assertEquals(
+                    "The outgoing viewer must retain its top inset throughout the transition",
+                    windowCenterY + (viewerTop - windowCenterY) * viewerScale,
+                    exitingViewer.positionInRoot.y,
+                    0.5f,
+                )
             }
         } finally {
             compose.mainClock.autoAdvance = true
@@ -164,20 +175,25 @@ class ViewerInteractionTest {
             }
         }
         compose.onNodeWithContentDescription(media.displayName).performTouchInput { click(center) }
-        compose.onNodeWithText(media.displayName).assertIsDisplayed()
-        val bounds = compose.onNodeWithContentDescription(media.displayName).fetchSemanticsNode().boundsInRoot
-        val titleBounds = compose.onNodeWithText(media.displayName).fetchSemanticsNode().boundsInRoot
-        assertTrue("The filename belongs at the top", titleBounds.bottom < bounds.height / 4)
+        compose.onNodeWithText(media.displayName).assertDoesNotExist()
+        val viewer = compose.onNodeWithTag("viewer_media").assertContentDescriptionEquals(media.displayName)
+        val bounds = viewer.fetchSemanticsNode().boundsInRoot
+        val tagButton = compose.onNodeWithContentDescription("Tags").assertIsDisplayed()
+        val tagBounds = tagButton.fetchSemanticsNode().boundsInRoot
+        assertTrue("The Tags button belongs at the top", tagBounds.bottom < bounds.height / 4)
+        tagButton.performClick()
+        compose.onNodeWithText("Tag name").assertIsDisplayed()
+        compose.onNodeWithText("Done").performClick()
         awaitSystemBars(visible = true)
 
         tapMedia()
-        compose.onNodeWithText(media.displayName).assertDoesNotExist()
+        compose.onNodeWithContentDescription("Tags").assertDoesNotExist()
         compose.onNodeWithContentDescription("Back").assertDoesNotExist()
         awaitSystemBars(visible = false)
-        assertEquals(bounds, compose.onNodeWithContentDescription(media.displayName).fetchSemanticsNode().boundsInRoot)
+        assertEquals(bounds, viewer.fetchSemanticsNode().boundsInRoot)
 
         tapMedia()
-        compose.onNodeWithText(media.displayName).assertIsDisplayed()
+        compose.onNodeWithContentDescription("Tags").assertIsDisplayed()
         awaitSystemBars(visible = true)
 
         tapMedia()
@@ -198,16 +214,16 @@ class ViewerInteractionTest {
         }
         compose.onNodeWithContentDescription("Video position").assertIsDisplayed()
         compose.onRoot().performTouchInput { doubleClick(Offset(centerX, height * 0.35f)) }
-        compose.onNodeWithText(media.displayName).assertIsDisplayed()
+        compose.onNodeWithContentDescription("Tags").assertIsDisplayed()
         compose.onNodeWithContentDescription("Video position").assertIsDisplayed()
 
         tapMedia()
-        compose.onNodeWithText(media.displayName).assertDoesNotExist()
+        compose.onNodeWithContentDescription("Tags").assertDoesNotExist()
         compose.onNodeWithContentDescription("Video position").assertDoesNotExist()
         awaitSystemBars(visible = false)
 
         tapMedia()
-        compose.onNodeWithText(media.displayName).assertIsDisplayed()
+        compose.onNodeWithContentDescription("Tags").assertIsDisplayed()
         compose.onNodeWithContentDescription("Video position").assertIsDisplayed()
         awaitSystemBars(visible = true)
     }
@@ -241,7 +257,7 @@ class ViewerInteractionTest {
         } finally { screenshot.recycle() }
         compose.onNodeWithText("Done").performClick()
         compose.onNodeWithText("Media information").assertDoesNotExist()
-        compose.onNodeWithText(media.displayName).assertIsDisplayed()
+        compose.onNodeWithTag("viewer_media").assertContentDescriptionEquals(media.displayName)
     }
 
     private fun swipeUpForInformation() {
@@ -277,12 +293,12 @@ class ViewerInteractionTest {
             NaarTheme { ViewerScreen(listOf(first, second), false, 0, onBack = {}) }
         }
         compose.onNodeWithTag("viewer_media").performTouchInput { swipeLeft() }
-        compose.onNodeWithText(second.displayName).assertIsDisplayed()
+        compose.onNodeWithTag("viewer_media").assertContentDescriptionEquals(second.displayName)
         compose.onNodeWithText("Media information").assertDoesNotExist()
         swipeUpForInformation()
         compose.onNodeWithText("image/jpeg").assertIsDisplayed()
         compose.onNodeWithText("Done").performClick()
-        compose.onNodeWithText(second.displayName).assertIsDisplayed()
+        compose.onNodeWithTag("viewer_media").assertContentDescriptionEquals(second.displayName)
     }
 
     @Test
@@ -297,7 +313,7 @@ class ViewerInteractionTest {
             swipeDown(startY = height * 0.08f, endY = height * 0.82f, durationMillis = 400)
         }
         compose.onNodeWithText("Media information").assertDoesNotExist()
-        compose.onNodeWithText(media.displayName).assertIsDisplayed()
+        compose.onNodeWithTag("viewer_media").assertContentDescriptionEquals(media.displayName)
         compose.runOnIdle { assertEquals(0, backCalls) }
     }
 
@@ -379,10 +395,10 @@ class ViewerInteractionTest {
             }
         }
 
-        compose.onNodeWithText(first.displayName).assertIsDisplayed()
+        compose.onNodeWithTag("viewer_media").assertContentDescriptionEquals(first.displayName)
         compose.onNodeWithContentDescription("Delete").performClick()
         compose.onNodeWithText("Delete permanently").performClick()
-        compose.onNodeWithText(next.displayName).assertIsDisplayed()
+        compose.onNodeWithTag("viewer_media").assertContentDescriptionEquals(next.displayName)
     }
 
     @Test
@@ -402,10 +418,10 @@ class ViewerInteractionTest {
             }
         }
 
-        compose.onNodeWithText(last.displayName).assertIsDisplayed()
+        compose.onNodeWithTag("viewer_media").assertContentDescriptionEquals(last.displayName)
         compose.onNodeWithContentDescription("Delete").performClick()
         compose.onNodeWithText("Delete permanently").performClick()
-        compose.onNodeWithText(previous.displayName).assertIsDisplayed()
+        compose.onNodeWithTag("viewer_media").assertContentDescriptionEquals(previous.displayName)
     }
 
     private fun assertMovingToTrashAdvances(openedIndex: Int, expectedIndex: Int) {
@@ -424,12 +440,12 @@ class ViewerInteractionTest {
         }
 
         compose.onNode(hasContentDescription(selected.displayName) and hasClickAction()).performClick()
-        compose.onNodeWithText(selected.displayName).assertIsDisplayed()
+        compose.onNodeWithTag("viewer_media").assertContentDescriptionEquals(selected.displayName)
         compose.onNodeWithContentDescription("Delete").performClick()
         compose.onNodeWithText("Move").performClick()
         compose.runOnIdle { assertEquals(selected, requestedMedia) }
         // A request alone must not change pages: Android can still cancel it.
-        compose.onNodeWithText(selected.displayName).assertIsDisplayed()
+        compose.onNodeWithTag("viewer_media").assertContentDescriptionEquals(selected.displayName)
 
         // Apply the catalogue refresh that follows successful system confirmation.
         compose.runOnIdle {
@@ -440,7 +456,7 @@ class ViewerInteractionTest {
             )
         }
 
-        compose.onNodeWithText(items[expectedIndex].displayName).assertIsDisplayed()
+        compose.onNodeWithTag("viewer_media").assertContentDescriptionEquals(items[expectedIndex].displayName)
         compose.onNodeWithContentDescription("Restore").assertDoesNotExist()
     }
 

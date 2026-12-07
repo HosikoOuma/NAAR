@@ -8,8 +8,11 @@ class GalleryPreferences(private val preferences: SharedPreferences) {
     private val _gridColumns = MutableStateFlow(preferences.getInt(GRID_COLUMNS, 2).coerceIn(2, 4))
     val gridColumns = _gridColumns.asStateFlow()
 
-    private val _showShuffleButton = MutableStateFlow(preferences.getBoolean(SHOW_SHUFFLE_BUTTON, true))
+    private val _showShuffleButton = MutableStateFlow(preferences.getBoolean(SHOW_SHUFFLE_BUTTON, false))
     val showShuffleButton = _showShuffleButton.asStateFlow()
+
+    private val _saveViewingHistory = MutableStateFlow(preferences.getBoolean(SAVE_VIEWING_HISTORY, false))
+    val saveViewingHistory = _saveViewingHistory.asStateFlow()
 
     private val _hiddenFolderIds = MutableStateFlow(
         preferences.getStringSet(HIDDEN_FOLDER_IDS, emptySet()).orEmpty().toSet(),
@@ -38,6 +41,8 @@ class GalleryPreferences(private val preferences: SharedPreferences) {
     }
 
     fun setShowShuffleButton(enabled: Boolean) = setBoolean(SHOW_SHUFFLE_BUTTON, enabled, _showShuffleButton)
+
+    fun setSaveViewingHistory(enabled: Boolean) = setBoolean(SAVE_VIEWING_HISTORY, enabled, _saveViewingHistory)
 
     fun setFolderHidden(folderId: String, hidden: Boolean) {
         val current = _hiddenFolderIds.value
@@ -86,6 +91,7 @@ class GalleryPreferences(private val preferences: SharedPreferences) {
     private companion object {
         const val GRID_COLUMNS = "grid_columns"
         const val SHOW_SHUFFLE_BUTTON = "show_shuffle_button"
+        const val SAVE_VIEWING_HISTORY = "save_viewing_history"
         const val HIDDEN_FOLDER_IDS = "hidden_folder_ids"
         const val BLUR_PREVIEWS = "blur_previews"
         const val BLUR_FOLDERS = "blur_folders"

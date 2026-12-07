@@ -4,11 +4,8 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
@@ -34,6 +31,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
@@ -44,14 +42,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.ExperimentalFoundationApi
 import coil.compose.AsyncImage
@@ -67,6 +64,7 @@ import cum.nkds.naar.ui.components.MediaDetailsSheet
 import cum.nkds.naar.ui.components.BrowseIconButton
 import cum.nkds.naar.ui.components.rememberViewerColorMode
 import cum.nkds.naar.ui.components.TagDialog
+import cum.nkds.naar.ui.components.TagGlyph
 import cum.nkds.naar.ui.components.MediaFileActionsMenu
 import cum.nkds.naar.data.tags.Tag
 import cum.nkds.naar.ui.glass.LocalLiquidBackdrop
@@ -74,8 +72,6 @@ import cum.nkds.naar.ui.glass.LocalLiquidScene
 import cum.nkds.naar.ui.glass.LocalViewerMediaBackdrop
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
-import java.text.DateFormat
-import java.util.Date
 
 @OptIn(
     ExperimentalMaterial3Api::class,
@@ -93,7 +89,6 @@ fun ViewerScreen(
     mediaTags: Map<String, Set<String>> = emptyMap(),
     onCreateTag: (String) -> Unit = {},
     onSetTag: (GalleryMedia, String, Boolean) -> Unit = { _, _, _ -> },
-    onDeleteTag: (String) -> Unit = {},
     onMoveToTrash: (GalleryMedia) -> Unit = {},
     onRestoreFromTrash: (GalleryMedia) -> Unit = {},
     onDeleteTrashedMedia: (GalleryMedia) -> Unit = {},
@@ -101,6 +96,7 @@ fun ViewerScreen(
     onCopyMedia: (GalleryMedia) -> Unit = {},
     allowMediaManagement: Boolean = true,
     unavailableMessage: String? = null,
+    onMediaViewed: (GalleryMedia) -> Unit = {},
 ) {
     val initialPage = mediaIndex.coerceIn(0, (media.size - 1).coerceAtLeast(0))
     val pagerState = rememberPagerState(
@@ -115,6 +111,8 @@ fun ViewerScreen(
     val playbackStateHolder = rememberSaveableStateHolder()
     var selectedMediaKey by rememberSaveable(mediaIndex) { mutableStateOf<String?>(null) }
     var selectedMediaIndex by rememberSaveable(mediaIndex) { mutableIntStateOf(mediaIndex) }
+    var lastRecordedKey by rememberSaveable(mediaIndex) { mutableStateOf<String?>(null) }
+    val recordView by rememberUpdatedState(onMediaViewed)
     var controlsVisible by rememberSaveable { mutableStateOf(true) }
     var showTags by remember { mutableStateOf(false) }
     var showTrashConfirmation by remember { mutableStateOf(false) }
@@ -149,7 +147,6 @@ fun ViewerScreen(
             tags = tags, assigned = mediaTags[currentMedia.key].orEmpty(),
             onCreate = onCreateTag, onDismiss = { showTags = false },
             onSetTag = { id, assigned -> onSetTag(currentMedia, id, assigned) },
-            onDelete = onDeleteTag,
         )
     }
     if (showTrashConfirmation && currentMedia != null && !inPictureInPicture) {
@@ -205,8 +202,13 @@ fun ViewerScreen(
         pagerState.scrollToPage(targetPage)
 
         snapshotFlow { pagerState.settledPage }.collect { page ->
-            selectedMediaKey = media.getOrNull(page)?.key
+            val viewed = media.getOrNull(page)
+            selectedMediaKey = viewed?.key
             selectedMediaIndex = page
+            if (viewed != null && viewed.key != lastRecordedKey) {
+                lastRecordedKey = viewed.key
+                recordView(viewed)
+            }
         }
     }
 
@@ -221,6 +223,7 @@ fun ViewerScreen(
                 media.isNotEmpty() -> HorizontalPager(
                     state = pagerState,
                     modifier = Modifier.fillMaxSize().testTag("viewer_media").semantics {
+                        contentDescription = currentMedia?.displayName.orEmpty()
                         if (onShowDetails != null) {
                             customActions = listOf(CustomAccessibilityAction(informationLabel) {
                                 onShowDetails()
@@ -297,9 +300,7 @@ fun ViewerScreen(
                         )
                     }
                 },
-                title = {
-                    ViewerTitle(currentMedia, currentIndex, media.size)
-                },
+                title = {},
                 actions = {
                     if (currentMedia != null) {
                         if (allowMediaManagement && currentMedia.isTrashed) {
@@ -334,10 +335,13 @@ fun ViewerScreen(
                             )
                         }
                         if (allowMediaManagement && !currentMedia.isTrashed) {
+                            BrowseIconButton(
+                                description = stringResource(R.string.tags),
+                                onClick = { showTags = true },
+                            ) { TagGlyph(Color.White, Modifier.size(24.dp)) }
                             MediaFileActionsMenu(
                                 onMove = { onMoveMedia(currentMedia) },
                                 onCopy = { onCopyMedia(currentMedia) },
-                                onTags = { showTags = true },
                                 tint = Color.White,
                                 surfaceColor = Color.Transparent,
                                 menuContainerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.50f),
@@ -354,43 +358,5 @@ fun ViewerScreen(
             )
         }
     }
-    }
-}
-
-@Composable
-private fun ViewerTitle(media: GalleryMedia?, index: Int, total: Int) {
-    if (media == null) {
-        Text(stringResource(R.string.photo_viewer), color = Color.White)
-        return
-    }
-    val locale = LocalConfiguration.current.locales[0]
-    val formattedDate = remember(media.dateTaken, locale) {
-        media.dateTaken.takeIf { it > 0 }?.let {
-            DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT, locale).format(Date(it))
-        }
-    }
-
-    Column(
-        modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(2.dp),
-    ) {
-        Text(
-            text = media.displayName,
-            color = Color.White,
-            style = MaterialTheme.typography.titleSmall,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-        Text(
-            text = if (formattedDate == null) stringResource(R.string.photo_position, index + 1, total) else stringResource(
-                R.string.viewer_media_details,
-                stringResource(R.string.photo_position, index + 1, total),
-                formattedDate,
-            ),
-            color = Color.White.copy(alpha = 0.72f),
-            style = MaterialTheme.typography.bodySmall,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
     }
 }

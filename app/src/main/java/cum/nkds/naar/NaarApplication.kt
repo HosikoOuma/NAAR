@@ -7,6 +7,8 @@ import coil.decode.VideoFrameDecoder
 import coil.decode.ImageDecoderDecoder
 import coil.memory.MemoryCache
 import cum.nkds.naar.data.GalleryPreferences
+import cum.nkds.naar.data.history.MediaHistoryDatabase
+import cum.nkds.naar.data.history.MediaHistoryRepository
 import cum.nkds.naar.data.tags.TagDatabase
 import cum.nkds.naar.data.tags.TagRepository
 
@@ -15,6 +17,7 @@ class NaarApplication : Application(), ImageLoaderFactory {
     val galleryPreferences by lazy {
         GalleryPreferences(getSharedPreferences("gallery_preferences", MODE_PRIVATE))
     }
+    val mediaHistoryRepository by lazy { MediaHistoryRepository(MediaHistoryDatabase.open(this), galleryPreferences) }
 
     override fun newImageLoader(): ImageLoader = ImageLoader.Builder(this)
         .components {

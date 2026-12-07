@@ -63,6 +63,7 @@ fun SettingsScreen(
     updateState: AppUpdateUiState = AppUpdateUiState(),
     onCheckForUpdates: () -> Unit = {},
     onShowUpdate: () -> Unit = {},
+    onHistory: () -> Unit = {},
 ) {
     val preferences = (LocalContext.current.applicationContext as NaarApplication).galleryPreferences
     val showShuffleButton by preferences.showShuffleButton.collectAsStateWithLifecycle()
@@ -135,24 +136,34 @@ fun SettingsScreen(
                 onCheckedChange = preferences::setBlurTrash,
             )
             HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
-            Text(stringResource(R.string.app_updates), style = MaterialTheme.typography.titleLarge)
-            Text(stringResource(R.string.installed_version, updateState.currentVersion))
-            val availableRelease = updateState.release
-            val updateDescription = when {
-                updateState.isChecking -> stringResource(R.string.checking_for_updates)
-                updateState.checkFailure != null -> stringResource(updateState.checkFailure.messageRes)
-                availableRelease != null -> stringResource(R.string.update_available, availableRelease.version)
-                updateState.result == UpdateCheckResult.UpToDate -> stringResource(R.string.update_up_to_date)
-                updateState.result == UpdateCheckResult.NoPublicRelease -> stringResource(R.string.update_no_public_release)
-                else -> null
+            ListItem(
+                onClick = onHistory,
+                supportingContent = { Text(stringResource(R.string.settings_history_description)) },
+                trailingContent = { Icon(Icons.AutoMirrored.Rounded.ArrowForward, contentDescription = null) },
+            ) { Text(stringResource(R.string.viewing_history)) }
+            HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
+            if (updateState.updatesEnabled) {
+                Text(stringResource(R.string.app_updates), style = MaterialTheme.typography.titleLarge)
             }
-            updateDescription?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilledTonalButton(onClick = onCheckForUpdates, enabled = !updateState.busy) {
-                    Text(stringResource(R.string.check_for_updates))
+            Text(stringResource(R.string.installed_version, updateState.currentVersion))
+            if (updateState.updatesEnabled) {
+                val availableRelease = updateState.release
+                val updateDescription = when {
+                    updateState.isChecking -> stringResource(R.string.checking_for_updates)
+                    updateState.checkFailure != null -> stringResource(updateState.checkFailure.messageRes)
+                    availableRelease != null -> stringResource(R.string.update_available, availableRelease.version)
+                    updateState.result == UpdateCheckResult.UpToDate -> stringResource(R.string.update_up_to_date)
+                    updateState.result == UpdateCheckResult.NoPublicRelease -> stringResource(R.string.update_no_public_release)
+                    else -> null
                 }
-                if (availableRelease != null) {
-                    TextButton(onClick = onShowUpdate) { Text(stringResource(R.string.view_update)) }
+                updateDescription?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilledTonalButton(onClick = onCheckForUpdates, enabled = !updateState.busy) {
+                        Text(stringResource(R.string.check_for_updates))
+                    }
+                    if (availableRelease != null) {
+                        TextButton(onClick = onShowUpdate) { Text(stringResource(R.string.view_update)) }
+                    }
                 }
             }
         }

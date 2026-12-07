@@ -93,6 +93,8 @@ class GalleryViewModel internal constructor(
     fun setFolderBlurred(folderId: String, blurred: Boolean) = preferences.setFolderBlurred(folderId, blurred)
     fun invertHiddenFolders(folderIds: List<String>) = preferences.invertHiddenFolders(folderIds)
     fun createTag(name: String) = editTags { tagRepository.createTag(name) }
+    fun renameTag(id: String, name: String) = editTags { tagRepository.renameTag(id, name) }
+    fun moveTag(id: String, offset: Int) = editTags { tagRepository.moveTag(id, offset) }
     fun deleteTag(id: String) = editTags {
         tagRepository.deleteTag(id)
         if (selectedTag.value == id) selectedTag.value = null

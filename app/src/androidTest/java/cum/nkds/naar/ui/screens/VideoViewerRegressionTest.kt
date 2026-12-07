@@ -9,8 +9,17 @@ import android.content.pm.PackageManager
 import android.view.View
 import android.view.ViewGroup
 import androidx.activity.ComponentActivity
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertContentDescriptionEquals
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -31,7 +40,9 @@ import cum.nkds.naar.ui.theme.NaarTheme
 import java.io.File
 import java.util.concurrent.atomic.AtomicReference
 import org.junit.After
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Rule
 import org.junit.Test
@@ -57,7 +68,7 @@ class VideoViewerRegressionTest {
             moveTo(Offset(width * 0.85f, height * 0.4f), 500)
             cancel()
         }
-        compose.onNodeWithText(items[0].displayName).assertIsDisplayed()
+        compose.onNodeWithTag("viewer_media").assertContentDescriptionEquals(items[0].displayName)
         assertSame("A cancelled swipe must not release and rebuild the video player", originalPlayer, awaitPlayer(items[0]))
         assertVisibleVideoFrame(items[0])
     }
@@ -90,11 +101,11 @@ class VideoViewerRegressionTest {
             swipe(Offset(width * 0.2f, centerY), Offset(width * 0.6f, centerY), 350)
         }
         compose.waitUntil(5_000) { onMain { firstPlayer.currentPosition >= 5_000L } }
-        compose.onNodeWithText(items[0].displayName).assertIsDisplayed()
+        compose.onNodeWithTag("viewer_media").assertContentDescriptionEquals(items[0].displayName)
         val positionBeforePaging = onMain { firstPlayer.currentPosition }
         swipeVideo(left = true)
         awaitPlayer(items[1])
-        compose.onNodeWithText(items[1].displayName).assertIsDisplayed()
+        compose.onNodeWithTag("viewer_media").assertContentDescriptionEquals(items[1].displayName)
         assertVisibleVideoFrame(items[1])
         swipeVideo(left = false)
         val restoredPlayer = awaitPlayer(items[0])
@@ -118,6 +129,68 @@ class VideoViewerRegressionTest {
         assertSame(player, awaitPlayer(items[0]))
         compose.waitUntil(5_000) { onMain { player.currentPosition >= position } }
         assertVisibleVideoFrame(items[0])
+    }
+
+    @Test
+    fun repeatHasAContrastingFillInBothThemesAndUpdatesThePlayer() {
+        val item = video(1, 80)
+        var darkTheme by mutableStateOf(true)
+        compose.setContent {
+            NaarTheme(darkTheme = darkTheme) {
+                ViewerScreen(listOf(item), isLoading = false, mediaIndex = 0, onBack = {})
+            }
+        }
+        val player = awaitPlayer(item)
+        val button = compose.onNodeWithContentDescription(compose.activity.getString(R.string.repeat_video))
+        repeat(2) {
+            button.assertIsOff()
+            val inactive = button.captureToImage().toPixelMap()
+            val inactiveLuminance = inactive[inactive.width / 4, inactive.height / 2].luminance()
+            button.performClick().assertIsOn()
+            compose.runOnIdle { assertEquals(Player.REPEAT_MODE_ONE, player.repeatMode) }
+
+            val active = button.captureToImage().toPixelMap()
+            val activeLuminance = active[active.width / 4, active.height / 2].luminance()
+            assertTrue("Enabled repeat must have a visibly different fill", activeLuminance > inactiveLuminance + 0.5f)
+            var darkIconPixels = 0
+            for (y in active.height / 4 until active.height * 3 / 4) {
+                for (x in active.width * 2 / 5 until active.width * 3 / 5) {
+                    if (active[x, y].luminance() < 0.1f) darkIconPixels++
+                }
+            }
+            assertTrue("The repeat icon must contrast with its active fill", darkIconPixels > 30)
+
+            button.performClick().assertIsOff()
+            compose.runOnIdle { assertEquals(Player.REPEAT_MODE_OFF, player.repeatMode) }
+            val disabled = button.captureToImage().toPixelMap()
+            val disabledLuminance = disabled[disabled.width / 4, disabled.height / 2].luminance()
+            assertTrue("Disabling repeat must remove its active fill", disabledLuminance < activeLuminance - 0.5f)
+            compose.runOnIdle { darkTheme = false }
+        }
+    }
+
+    @Test
+    fun videoControlsCanSkipTenSecondsAndChangePlaybackSpeed() {
+        val item = video(1, 80)
+        compose.setContent {
+            NaarTheme(darkTheme = true) {
+                ViewerScreen(listOf(item), isLoading = false, mediaIndex = 0, onBack = {})
+            }
+        }
+        val player = awaitPlayer(item)
+        compose.onNodeWithContentDescription(compose.activity.getString(R.string.pause_video)).performClick()
+        compose.waitUntil(5_000) { onMain { !player.isPlaying } }
+
+        compose.onNodeWithContentDescription(compose.activity.getString(R.string.forward_10_seconds)).performClick()
+        compose.waitUntil(5_000) { onMain { player.currentPosition >= 9_500L } }
+        compose.onNodeWithContentDescription(compose.activity.getString(R.string.rewind_10_seconds)).performClick()
+        compose.waitUntil(5_000) { onMain { player.currentPosition <= 1_500L } }
+
+        compose.onNodeWithContentDescription(
+            compose.activity.getString(R.string.playback_speed_current, "1×"),
+        ).performClick()
+        compose.onNodeWithText("2×").performClick()
+        compose.waitUntil(5_000) { onMain { kotlin.math.abs(player.playbackParameters.speed - 2f) < 0.01f } }
     }
 
     private fun showVideos(): List<GalleryMedia> {

@@ -2,6 +2,8 @@
 
 NAAR checks GitHub's latest published release once when the app starts. **Settings → App updates → Check for updates** runs the same check manually. Startup checks only open a dialog when a newer version is available; offline errors and missing releases are silent. Manual checks show their result. Checks run off the main thread and survive activity recreation.
 
+GitHub updates are available only in the `release` build (**NAAR**, `cum.nkds.naar`). The `debug` build (**NAAR Debug**, `cum.nkds.naar.debug`, version suffix `-debug`) skips update checks and hides update controls; its installed version remains visible in settings. Install new debug builds through Android Studio or `installDebug`. Both apps can coexist with separate app data.
+
 The default source is `HosikoOuma/NAAR`. **This repository is currently private.** GitHub does not expose private releases to an unauthenticated app, so updates will become available after the source is made public or a separate public repository is configured. A 404 is shown as “No public release is available”, rather than claiming the installed version is current. No GitHub credentials are included in the app.
 
 ## Publishing a compatible update

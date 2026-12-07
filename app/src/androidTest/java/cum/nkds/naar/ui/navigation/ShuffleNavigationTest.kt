@@ -8,6 +8,7 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
@@ -15,6 +16,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
@@ -78,18 +80,18 @@ class ShuffleNavigationTest {
         assertEquals(photos.map { it.displayName }.toSet(), order.toSet())
         restoration.emulateSavedInstanceStateRestore()
         awaitPosition(photos.size, photos.size)
-        compose.onNodeWithText(order.last()).assertIsDisplayed()
+        compose.onNodeWithTag("viewer_media").assertContentDescriptionEquals(order.last())
         for (index in order.lastIndex - 1 downTo 0) {
             swipeViewer(forward = false)
             awaitPosition(index + 1, photos.size)
-            compose.onNodeWithText(order[index]).assertIsDisplayed()
+            compose.onNodeWithTag("viewer_media").assertContentDescriptionEquals(order[index])
         }
 
         compose.onNodeWithContentDescription("Back").performClick()
         awaitShuffleButton()
         compose.onNode(hasContentDescription(photos[1].displayName) and hasClickAction()).performClick()
         awaitPosition(2, photos.size)
-        compose.onNodeWithText(photos[1].displayName).assertIsDisplayed()
+        compose.onNodeWithTag("viewer_media").assertContentDescriptionEquals(photos[1].displayName)
     }
 
     @Test
@@ -106,10 +108,10 @@ class ShuffleNavigationTest {
         assertEquals(photos.map { it.displayName }.toSet(), order.toSet())
         restoration.emulateSavedInstanceStateRestore()
         awaitPosition(2, 2)
-        compose.onNodeWithText(order.last()).assertIsDisplayed()
+        compose.onNodeWithTag("viewer_media").assertContentDescriptionEquals(order.last())
         swipeViewer(forward = false)
         awaitPosition(1, 2)
-        compose.onNodeWithText(order.first()).assertIsDisplayed()
+        compose.onNodeWithTag("viewer_media").assertContentDescriptionEquals(order.first())
     }
 
     @Test
@@ -127,7 +129,7 @@ class ShuffleNavigationTest {
         assertEquals(matches.map { it.displayName }.toSet(), order.toSet())
         restoration.emulateSavedInstanceStateRestore()
         awaitPosition(2, 2)
-        compose.onNodeWithText(order.last()).assertIsDisplayed()
+        compose.onNodeWithTag("viewer_media").assertContentDescriptionEquals(order.last())
         compose.onNodeWithContentDescription("Back").performClick()
         selectTab("Trash")
         openShuffle()
@@ -174,7 +176,7 @@ class ShuffleNavigationTest {
         if (restoration == null) compose.setContent(content) else restoration.setContent(content)
     }
 
-    private fun selectTab(name: String) = compose.onNode(hasText(name) and hasClickAction()).performClick()
+    private fun selectTab(name: String) = compose.onNode((hasText(name) or hasContentDescription(name)) and hasClickAction()).performClick()
 
     private fun awaitShuffleButton() {
         compose.waitUntil(5_000) {
@@ -197,8 +199,8 @@ class ShuffleNavigationTest {
     private fun readViewerOrder(count: Int): List<String> = (1..count).map { index ->
         if (index > 1) swipeViewer(forward = true)
         awaitPosition(index, count)
-        compose.onNode(hasText(".jpg", substring = true)).fetchSemanticsNode()
-            .config[SemanticsProperties.Text].single().text
+        compose.onNodeWithTag("viewer_media").fetchSemanticsNode()
+            .config[SemanticsProperties.ContentDescription].single()
     }
 
     private fun swipeViewer(forward: Boolean) {

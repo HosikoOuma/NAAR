@@ -18,9 +18,14 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.material3.CircularWavyProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import cum.nkds.naar.ui.glass.LiquidButton as Button
+import cum.nkds.naar.ui.glass.LiquidDropdownMenu as DropdownMenu
+import cum.nkds.naar.ui.glass.LiquidDropdownMenuItem as LiquidDropdownMenuItem
 import cum.nkds.naar.ui.glass.LiquidIconButton as FilledIconButton
 import androidx.compose.material3.Icon
 import cum.nkds.naar.ui.glass.LiquidIconButton as IconButton
@@ -56,6 +61,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
+import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
@@ -71,6 +77,7 @@ import cum.nkds.naar.ui.glass.LocalViewerMediaBackdrop
 import cum.nkds.naar.ui.glass.liquidGlass
 import com.kyant.backdrop.backdrops.layerBackdrop
 import kotlinx.coroutines.delay
+import java.text.NumberFormat
 import kotlin.math.min
 import kotlin.math.roundToInt
 
@@ -95,6 +102,7 @@ internal fun VideoPage(
     var wantsToPlay by rememberSaveable(media.key) { mutableStateOf(true) }
     var repeat by rememberSaveable(media.key) { mutableStateOf(false) }
     var muted by rememberSaveable(media.key) { mutableStateOf(false) }
+    var playbackSpeed by rememberSaveable(media.key) { mutableFloatStateOf(1f) }
     var durationMs by remember(media.key) { mutableLongStateOf(media.durationMs) }
     var playing by remember(media.key) { mutableStateOf(false) }
     var buffering by remember(media.key) { mutableStateOf(true) }
@@ -172,6 +180,7 @@ internal fun VideoPage(
         player.repeatMode = if (repeat) Player.REPEAT_MODE_ONE else Player.REPEAT_MODE_OFF
     }
     LaunchedEffect(player, muted) { player.volume = if (muted) 0f else 1f }
+    LaunchedEffect(player, playbackSpeed) { player.playbackParameters = PlaybackParameters(playbackSpeed) }
     LaunchedEffect(player, playbackAllowed, playing) {
         while (playbackAllowed && playing) {
             positionMs = player.currentPosition.coerceAtLeast(0L)
@@ -270,6 +279,7 @@ internal fun VideoPage(
                 muted = muted,
                 seekable = seekable && !hasError,
                 enabled = !hasError,
+                playbackSpeed = playbackSpeed,
                 pictureInPictureEnabled = isActive,
                 glassSurfaceColor = timeBubbleSurface,
                 sliderTrackColor = Color.Transparent,
@@ -277,6 +287,12 @@ internal fun VideoPage(
                     player.seekTo(it)
                     positionMs = it
                 },
+                onSkip = { offsetMs ->
+                    val target = (player.currentPosition + offsetMs).coerceIn(0L, durationMs)
+                    player.seekTo(target)
+                    positionMs = target
+                },
+                onPlaybackSpeedChange = { playbackSpeed = it },
                 onPlayChange = { play ->
                     if (play && player.playbackState == Player.STATE_ENDED) player.seekTo(0L)
                     wantsToPlay = play
@@ -306,18 +322,26 @@ private fun VideoControls(
     muted: Boolean,
     seekable: Boolean,
     enabled: Boolean,
+    playbackSpeed: Float,
     pictureInPictureEnabled: Boolean,
     glassSurfaceColor: Color,
     sliderTrackColor: Color,
     onSeek: (Long) -> Unit,
+    onSkip: (Long) -> Unit,
+    onPlaybackSpeedChange: (Float) -> Unit,
     onPlayChange: (Boolean) -> Unit,
     onRepeatChange: (Boolean) -> Unit,
     onMuteChange: (Boolean) -> Unit,
     onPictureInPicture: (() -> Unit)?,
 ) {
     var scrubFraction by remember { mutableStateOf<Float?>(null) }
+    var speedMenuExpanded by remember { mutableStateOf(false) }
     val fraction = if (durationMs > 0L) (positionMs.toFloat() / durationMs).coerceIn(0f, 1f) else 0f
     val progressLabel = stringResource(R.string.video_progress)
+    val rewindLabel = stringResource(R.string.rewind_10_seconds)
+    val forwardLabel = stringResource(R.string.forward_10_seconds)
+    val rateLabel = formatPlaybackSpeed(playbackSpeed, LocalConfiguration.current.locales[0])
+    val speedDescription = stringResource(R.string.playback_speed_current, rateLabel)
     val labels = listOf(
         stringResource(if (wantsToPlay) R.string.pause_video else R.string.play_video),
         stringResource(R.string.repeat_video),
@@ -360,6 +384,40 @@ private fun VideoControls(
                     glassSurfaceColor = glassSurfaceColor,
                     muted = true,
                 )
+                Box {
+                    Button(
+                        onClick = { speedMenuExpanded = true },
+                        modifier = Modifier.semantics {
+                            contentDescription = speedDescription
+                        },
+                        surfaceColor = Color.Transparent,
+                    ) { Text(rateLabel, color = Color.White) }
+                    DropdownMenu(
+                        expanded = speedMenuExpanded,
+                        onDismissRequest = { speedMenuExpanded = false },
+                    ) {
+                        Text(
+                            text = stringResource(R.string.playback_speed),
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        PLAYBACK_SPEEDS.forEach { speed ->
+                            val optionLabel = formatPlaybackSpeed(speed, LocalConfiguration.current.locales[0])
+                            LiquidDropdownMenuItem(
+                                text = { Text(optionLabel) },
+                                onClick = {
+                                    onPlaybackSpeedChange(speed)
+                                    speedMenuExpanded = false
+                                },
+                                selected = speed == playbackSpeed,
+                                trailingIcon = {
+                                    if (speed == playbackSpeed) Icon(Icons.Rounded.Check, contentDescription = null)
+                                },
+                            )
+                        }
+                    }
+                }
                 if (onPictureInPicture != null) {
                     IconButton(
                         onClick = onPictureInPicture,
@@ -379,19 +437,67 @@ private fun VideoControls(
             modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
+            Button(
+                onClick = { onSkip(-10_000L) },
+                enabled = enabled && seekable && durationMs > 0L,
+                modifier = Modifier.weight(1f).height(56.dp).semantics { contentDescription = rewindLabel },
+                surfaceColor = Color.Transparent,
+            ) { Text("−10", color = Color.White) }
+            ToggleButton(
+                checked = wantsToPlay,
+                onCheckedChange = onPlayChange,
+                enabled = enabled,
+                modifier = Modifier.weight(1f).height(56.dp),
+                surfaceColor = if (wantsToPlay) Color.White.copy(alpha = 0.88f) else Color.Transparent,
+            ) {
+                Icon(
+                    painterResource(if (wantsToPlay) R.drawable.ic_pause else R.drawable.ic_play),
+                    contentDescription = stringResource(if (wantsToPlay) R.string.pause_video else R.string.play_video),
+                    modifier = Modifier.size(28.dp),
+                    tint = if (wantsToPlay) Color.Black else Color.White,
+                )
+            }
+            Button(
+                onClick = { onSkip(10_000L) },
+                enabled = enabled && seekable && durationMs > 0L,
+                modifier = Modifier.weight(1f).height(56.dp).semantics { contentDescription = forwardLabel },
+                surfaceColor = Color.Transparent,
+            ) { Text("+10", color = Color.White) }
             labels.forEachIndexed { index, label ->
+                if (index == 0) return@forEachIndexed
+                val selected = checked[index]
                 ToggleButton(
-                    checked = checked[index],
+                    checked = selected,
                     onCheckedChange = actions[index],
                     enabled = enabled,
                     modifier = Modifier.weight(1f).height(56.dp),
-                    surfaceColor = Color.Transparent,
+                    surfaceColor = if (selected) Color.White.copy(alpha = 0.88f) else Color.Transparent,
                 ) {
-                    Icon(painterResource(icons[index]), contentDescription = label, modifier = Modifier.size(28.dp))
+                    Icon(
+                        painterResource(icons[index]),
+                        contentDescription = label,
+                        modifier = Modifier.size(28.dp),
+                        tint = if (selected) Color.Black else Color.White,
+                    )
                 }
             }
         }
     }
+}
+
+private val PLAYBACK_SPEEDS = listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 2f)
+
+private fun formatPlaybackSpeed(speed: Float, locale: java.util.Locale): String {
+    val fractionDigits = when {
+        speed % 1f == 0f -> 0
+        speed * 10f % 1f == 0f -> 1
+        else -> 2
+    }
+    val number = NumberFormat.getNumberInstance(locale).apply {
+        minimumFractionDigits = fractionDigits
+        maximumFractionDigits = 2
+    }.format(speed)
+    return "$number×"
 }
 
 @Composable

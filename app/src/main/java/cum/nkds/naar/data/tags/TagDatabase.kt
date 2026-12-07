@@ -30,6 +30,9 @@ interface TagDao {
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertTags(tags: List<Tag>): List<Long>
 
+    @Update
+    suspend fun updateTags(tags: List<Tag>)
+
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insertMedia(media: List<MediaReference>)
 

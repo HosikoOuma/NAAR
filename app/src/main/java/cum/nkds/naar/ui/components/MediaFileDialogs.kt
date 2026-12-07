@@ -50,7 +50,6 @@ internal fun MediaFileActionsMenu(
     surfaceColor: Color? = null,
     onSelectAll: (() -> Unit)? = null,
     menuContainerColor: Color = MaterialTheme.colorScheme.surface.copy(alpha = 0.80f),
-    onTags: (() -> Unit)? = null,
 ) {
     var expanded by remember { mutableStateOf(false) }
     Box {
@@ -64,9 +63,6 @@ internal fun MediaFileActionsMenu(
         ) {
             onSelectAll?.let { selectAll ->
                 DropdownMenuItem(text = { Text(stringResource(R.string.select_all)) }, onClick = { expanded = false; selectAll() })
-            }
-            onTags?.let { tags ->
-                DropdownMenuItem(text = { Text(stringResource(R.string.tags)) }, onClick = { expanded = false; tags() })
             }
             onMove?.let { move ->
                 DropdownMenuItem(text = { Text(stringResource(R.string.move_to_folder)) }, onClick = { expanded = false; move() })

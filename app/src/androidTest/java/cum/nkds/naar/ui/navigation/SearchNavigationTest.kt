@@ -4,14 +4,17 @@ import android.graphics.Bitmap
 import android.net.Uri
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
@@ -42,8 +45,8 @@ class SearchNavigationTest {
         compose.onNode(hasSetTextAction()).assertTextContains("trip")
         awaitThumbnail(second)
         compose.onNode(hasContentDescription(second.displayName) and hasClickAction()).performClick()
-        compose.onNodeWithText(second.displayName).assertIsDisplayed()
-        compose.onNodeWithText("2 of 2", substring = true).assertIsDisplayed()
+        compose.onNodeWithTag("viewer_media").assertContentDescriptionEquals(second.displayName)
+        compose.onNodeWithText("2 of 2", substring = true).assertDoesNotExist()
 
         compose.onNodeWithContentDescription("Back").performClick()
         compose.onNode(hasSetTextAction()).assertTextContains("trip")
@@ -67,14 +70,15 @@ class SearchNavigationTest {
         compose.onNode(hasSetTextAction()).performImeAction()
         awaitThumbnail(match)
         compose.onNode(hasContentDescription(match.displayName) and hasClickAction()).performClick()
-        compose.onNodeWithText("1 of 1", substring = true).assertIsDisplayed()
+        compose.onNodeWithTag("viewer_media").assertContentDescriptionEquals(match.displayName)
 
         restoration.emulateSavedInstanceStateRestore()
         compose.waitUntil(5_000) {
-            compose.onAllNodes(hasText("1 of 1", substring = true)).fetchSemanticsNodes().size == 1
+            compose.onAllNodes(hasTestTag("viewer_media") and hasContentDescription(match.displayName))
+                .fetchSemanticsNodes().size == 1
         }
-        compose.onNodeWithText(match.displayName).assertIsDisplayed()
-        compose.onNodeWithText("1 of 1", substring = true).assertIsDisplayed()
+        compose.onNodeWithTag("viewer_media").assertContentDescriptionEquals(match.displayName)
+        compose.onNodeWithText("1 of 1", substring = true).assertDoesNotExist()
         compose.onNodeWithContentDescription("Back").performClick()
         compose.onNode(hasSetTextAction()).assertTextContains(query)
         awaitThumbnail(match)
@@ -90,7 +94,7 @@ class SearchNavigationTest {
     }
 
     private fun selectTab(label: String) {
-        compose.onNode(hasText(label) and hasClickAction()).performClick()
+        compose.onNode((hasText(label) or hasContentDescription(label)) and hasClickAction()).performClick()
     }
 
     private fun awaitThumbnail(media: GalleryMedia) {

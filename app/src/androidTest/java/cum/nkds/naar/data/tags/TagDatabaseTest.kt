@@ -88,6 +88,40 @@ class TagDatabaseTest {
         }
     }
 
+    @Test fun renamingAndReorderingTagsPreservesTheirAssignments() = runBlocking {
+        val db = Room.inMemoryDatabaseBuilder(context, TagDatabase::class.java).build()
+        try {
+            val first = Tag(name = "First", displayOrder = 0)
+            val second = Tag(name = "Second", displayOrder = 1)
+            val third = Tag(name = "Third", displayOrder = 2)
+            val media = MediaReference(displayName = "photo.jpg")
+            db.withTransaction {
+                db.tags().insertTags(listOf(first, second, third))
+                db.tags().insertMedia(listOf(media))
+                db.tags().insertAssignments(listOf(MediaTag(media.id, second.id)))
+            }
+            val repository = TagRepository(db)
+
+            repository.renameTag(second.id, "Renamed")
+            try {
+                repository.renameTag(first.id, "Renamed")
+                fail("Expected duplicate names to be rejected")
+            } catch (_: TagEditException) {
+                assertEquals("Renamed", repository.snapshot().tags.first { it.id == second.id }.name)
+            }
+
+            repository.moveTag(third.id, -1)
+            assertEquals(listOf(first.id, third.id, second.id), repository.snapshot().tags.map { it.id })
+            repository.moveTag(first.id, -1) // Moving past the first position is a no-op.
+            assertEquals(listOf(first.id, third.id, second.id), repository.snapshot().tags.map { it.id })
+            val afterMove = repository.snapshot()
+            assertEquals(listOf(0L, 1L, 2L), afterMove.tags.map { it.displayOrder })
+            assertEquals(listOf(MediaTag(media.id, second.id)), afterMove.assignments)
+        } finally {
+            db.close()
+        }
+    }
+
     @Test fun batchTaggingUpdatesAllMediaAndRollsBackIfAnyTargetIsInvalid() = runBlocking {
         val db = Room.inMemoryDatabaseBuilder(context, TagDatabase::class.java).build()
         try {

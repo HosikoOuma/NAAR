@@ -178,6 +178,8 @@ private fun NaarGalleryApp(mediaAccess: MediaAccess, onRequestPermission: () -> 
     NaarNavigation(
         uiState = uiState.copy(albums = albums, availableFolders = availableFolders),
         onCreateTag = galleryViewModel::createTag,
+        onRenameTag = galleryViewModel::renameTag,
+        onMoveTag = galleryViewModel::moveTag,
         onDeleteTag = galleryViewModel::deleteTag,
         onSetTag = galleryViewModel::setTag,
         onSelectTag = galleryViewModel::selectTag,

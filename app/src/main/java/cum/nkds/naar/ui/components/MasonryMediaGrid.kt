@@ -6,6 +6,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.layout.LazyLayout
@@ -51,6 +52,8 @@ import cum.nkds.naar.ui.glass.LocalBrowseBottomPadding
 import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
 
+private const val MEDIA_GRID_HEADER_KEY = "media_grid_header"
+
 @Composable
 internal fun MasonryMediaGrid(
     media: List<GalleryMedia>,
@@ -60,22 +63,30 @@ internal fun MasonryMediaGrid(
     modifier: Modifier = Modifier,
     selection: MediaSelectionState? = null,
     contentTopPadding: Dp = 0.dp,
+    header: (@Composable () -> Unit)? = null,
     onMediaClick: (Int) -> Unit,
 ) {
     val scope = rememberCoroutineScope()
     val onClick = rememberUpdatedState(onMediaClick)
     val currentSelection = rememberUpdatedState(selection)
+    val currentHeader = rememberUpdatedState(header)
+    val hasHeader = header != null
     val haptics = LocalHapticFeedback.current
     val selectLabel = stringResource(R.string.select_media)
     val keys = remember(media) { media.map { it.key } }
-    val provider = remember(media, keys) {
+    val provider = remember(media, keys, hasHeader) {
         object : LazyLayoutItemProvider {
-            override val itemCount: Int get() = media.size
-            override fun getKey(index: Int): Any = keys[index]
-            override fun getIndex(key: Any): Int = keys.indexOf(key)
+            override val itemCount: Int get() = media.size + if (hasHeader) 1 else 0
+            override fun getKey(index: Int): Any = if (index == media.size) MEDIA_GRID_HEADER_KEY else keys[index]
+            override fun getIndex(key: Any): Int =
+                if (hasHeader && key == MEDIA_GRID_HEADER_KEY) media.size else keys.indexOf(key)
 
             @Composable
             override fun Item(index: Int, key: Any) {
+                if (index == media.size) {
+                    Box(Modifier.fillMaxWidth()) { currentHeader.value?.invoke() }
+                    return
+                }
                 val selectionState = currentSelection.value
                 val selected = selectionState?.selectedKeys?.contains(keys[index]) == true
                 Box(
@@ -118,7 +129,7 @@ internal fun MasonryMediaGrid(
         }
     }
     val bottomPadding = LocalBrowseBottomPadding.current
-    val measurePolicy = remember(media, columns, state, keys, bottomPadding, contentTopPadding) {
+    val measurePolicy = remember(media, columns, state, keys, bottomPadding, contentTopPadding, hasHeader) {
         val aspectRatios = media.map { item ->
             if (item.width > 0 && item.height > 0) item.width.toFloat() / item.height else 1f
         }
@@ -126,13 +137,20 @@ internal fun MasonryMediaGrid(
         LazyLayoutMeasurePolicy { constraints ->
             val padding = 12.dp.roundToPx()
             val spacing = 8.dp.roundToPx()
-            val topPadding = padding + contentTopPadding.roundToPx()
+            val headerPlaceable = if (hasHeader) {
+                compose(media.size).single().measure(Constraints.fixedWidth(constraints.maxWidth))
+            } else null
+            val topPadding = padding + contentTopPadding.roundToPx() + (headerPlaceable?.height ?: 0)
             val positions = cachedLayout?.takeIf {
                 it.width == constraints.maxWidth && it.padding == padding && it.spacing == spacing && it.topPadding == topPadding
             }
                 ?: MasonryGridLayout(aspectRatios, constraints.maxWidth, columns, padding, spacing, topPadding)
                     .also { cachedLayout = it }
-            state.updateLayout(positions, keys, constraints.maxHeight, bottomPadding.roundToPx())
+            state.updateLayout(
+                positions, keys, constraints.maxHeight,
+                contentBottomPadding = bottomPadding.roundToPx(),
+                contentHeaderHeight = headerPlaceable?.height ?: 0,
+            )
             val offset = state.scrollOffset.roundToInt()
             val visible = positions.visibleIndices(offset, constraints.maxHeight)
             val placeables = visible.map { index ->
@@ -140,6 +158,7 @@ internal fun MasonryMediaGrid(
                 compose(index).map { it.measure(Constraints.fixed(item.width, item.height)) }
             }
             layout(constraints.maxWidth, constraints.maxHeight) {
+                headerPlaceable?.placeRelative(0, contentTopPadding.roundToPx() - offset)
                 visible.forEachIndexed { visibleIndex, index ->
                     val item = positions.items[index]
                     placeables[visibleIndex].forEach { it.placeRelative(item.x, item.y - offset) }

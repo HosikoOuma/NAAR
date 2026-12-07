@@ -20,17 +20,17 @@ class ShufflePreferencesTest {
     }
 
     @Test
-    fun shuffleIsShownByDefaultAndItsVisibilityPersists() {
+    fun shuffleIsHiddenByDefaultAndItsVisibilityPersists() {
         val preferences = GalleryPreferences(storage)
-        assertTrue(preferences.showShuffleButton.value)
-        preferences.setGridColumns(3)
-        preferences.setShowShuffleButton(false)
         assertFalse(preferences.showShuffleButton.value)
+        preferences.setGridColumns(3)
+        preferences.setShowShuffleButton(true)
+        assertTrue(preferences.showShuffleButton.value)
 
         val restored = GalleryPreferences(storage)
-        assertFalse(restored.showShuffleButton.value)
+        assertTrue(restored.showShuffleButton.value)
         assertEquals(3, restored.gridColumns.value)
-        restored.setShowShuffleButton(true)
-        assertTrue(GalleryPreferences(storage).showShuffleButton.value)
+        restored.setShowShuffleButton(false)
+        assertFalse(GalleryPreferences(storage).showShuffleButton.value)
     }
 }

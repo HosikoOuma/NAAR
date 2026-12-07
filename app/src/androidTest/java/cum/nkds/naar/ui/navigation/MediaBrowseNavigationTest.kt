@@ -11,15 +11,18 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertIsNotEnabled
-import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
@@ -29,6 +32,7 @@ import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.swipeUp
+import androidx.test.espresso.Espresso.pressBack
 import cum.nkds.naar.data.GalleryMedia
 import cum.nkds.naar.data.MediaType
 import cum.nkds.naar.data.tags.Tag
@@ -57,26 +61,24 @@ class MediaBrowseNavigationTest {
         val restoration = StateRestorationTester(compose)
         showLibrary(listOf(zeta, video, alpha), restoration = restoration)
         compose.onNodeWithContentDescription("Settings").assertIsDisplayed()
-        compose.onNodeWithContentDescription("Sort").assertIsDisplayed()
-        compose.onNodeWithContentDescription("Filter by date").assertIsDisplayed()
-        compose.onNodeWithContentDescription("Media type").assertIsDisplayed()
-        compose.onNodeWithText("Sort").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Sort and filter").assertIsDisplayed()
+        compose.onNodeWithText("Sort and filter").assertDoesNotExist()
         compose.onNodeWithText("Tags").assertDoesNotExist()
         chooseSort("Name")
         awaitOrder("Alpha.jpg", "clip.mp4", "zeta.jpg")
-        compose.onNodeWithContentDescription("Reverse order").performClick()
+        chooseBrowseOption("Reverse order")
         awaitOrder("zeta.jpg", "clip.mp4", "Alpha.jpg")
         chooseType("Photos only")
         awaitOrder("zeta.jpg", "Alpha.jpg")
         thumbnail(alpha).performClick()
-        compose.onNodeWithText("2 of 2", substring = true).assertIsDisplayed()
+        compose.onNodeWithTag("viewer_media").assertContentDescriptionEquals(alpha.displayName)
 
         restoration.emulateSavedInstanceStateRestore()
-        awaitText("2 of 2", substring = true)
-        compose.onNodeWithText(alpha.displayName).assertIsDisplayed()
+        awaitViewer(alpha)
+        compose.onNodeWithTag("viewer_media").assertContentDescriptionEquals(alpha.displayName)
         compose.onNodeWithContentDescription("Back").performClick()
         awaitOrder("zeta.jpg", "Alpha.jpg")
-        compose.onNodeWithContentDescription("Reverse order").assertIsOn()
+        assertReverseOrderSelected()
         compose.onNodeWithText("Photos only").assertDoesNotExist()
         selectTab("Search")
         selectTab("Media")
@@ -87,12 +89,14 @@ class MediaBrowseNavigationTest {
     fun tagManagementAndBackupsAreAvailableFromSettings() {
         showLibrary(listOf(media(1, "one.jpg")))
         compose.onNodeWithContentDescription("Settings").performClick()
+        compose.onNodeWithText("Tags").performClick()
         compose.onNodeWithText("Tags").assertIsDisplayed()
         compose.onNodeWithText("No tags yet.").assertIsDisplayed()
         compose.onNodeWithText("Database backups").assertExists()
         compose.onNodeWithText("Create database backup").assertExists()
         compose.onNodeWithText("Choose backup to import").assertExists()
         compose.onNodeWithText("Create tag").assertExists()
+        compose.onNodeWithContentDescription("Back").performClick()
         compose.onNodeWithContentDescription("Back").performClick()
         compose.onNodeWithContentDescription("Settings").assertIsDisplayed()
     }
@@ -111,6 +115,7 @@ class MediaBrowseNavigationTest {
             }
         }
         compose.onNodeWithContentDescription("Settings").performClick()
+        compose.onNodeWithText("Tags").performClick()
         compose.onNodeWithText("Create tag").assertIsNotEnabled()
         compose.onNode(hasSetTextAction()).performTextInput("Holiday")
         compose.onNodeWithText("Create tag").performClick()
@@ -139,10 +144,9 @@ class MediaBrowseNavigationTest {
         val collapsedTitleTop = compose.onNode(hasText("Media") and !hasClickAction()).fetchSemanticsNode().boundsInRoot.top
         assertTrue("The large title must collapse when the grid scrolls", collapsedTitleTop < expandedTitleTop)
         chooseSort("Name")
-        val reverse = compose.onNodeWithContentDescription("Reverse order")
-        reverse.performClick()
-        reverse.assertIsOn()
-        compose.onNodeWithContentDescription("Filter by date").performClick()
+        chooseBrowseOption("Reverse order")
+        assertReverseOrderSelected()
+        openDatePicker()
         compose.onNodeWithText("Cancel").performClick()
         chooseType("Photos only")
         grid.performScrollToIndex(0)
@@ -152,7 +156,7 @@ class MediaBrowseNavigationTest {
     }
 
     private fun assertToolbarActions() {
-        for (description in listOf("Sort", "Reverse order", "Filter by date", "Media type", "Settings")) {
+        for (description in listOf("Sort and filter", "Settings")) {
             compose.onNodeWithContentDescription(description).assertIsDisplayed()
             compose.onNodeWithText(description).assertDoesNotExist()
         }
@@ -178,8 +182,8 @@ class MediaBrowseNavigationTest {
         awaitOrder("camera.jpg")
         chooseSort("File size")
         thumbnail(photo).performClick()
-        compose.onNodeWithText(photo.displayName).assertIsDisplayed()
-        compose.onNodeWithText("1 of 1", substring = true).assertIsDisplayed()
+        compose.onNodeWithTag("viewer_media").assertContentDescriptionEquals(photo.displayName)
+        compose.onNodeWithText("1 of 1", substring = true).assertDoesNotExist()
     }
 
     @Test
@@ -190,14 +194,14 @@ class MediaBrowseNavigationTest {
         showLibrary(listOf(media(3, "outside.jpg")), listOf(photo, video), restoration)
         selectTab("Trash")
         chooseSort("Name")
-        compose.onNodeWithContentDescription("Reverse order").performClick()
+        chooseBrowseOption("Reverse order")
         chooseType("Photos only")
         awaitOrder("trash.jpg")
         thumbnail(photo).performClick()
         compose.onNodeWithContentDescription("Restore").assertIsDisplayed()
         restoration.emulateSavedInstanceStateRestore()
-        awaitText("1 of 1", substring = true)
-        compose.onNodeWithText(photo.displayName).assertIsDisplayed()
+        awaitViewer(photo)
+        compose.onNodeWithTag("viewer_media").assertContentDescriptionEquals(photo.displayName)
         compose.onNodeWithContentDescription("Restore").assertIsDisplayed()
         compose.onNodeWithContentDescription("Back").performClick()
         awaitOrder("trash.jpg")
@@ -214,12 +218,12 @@ class MediaBrowseNavigationTest {
         compose.onNode(hasSetTextAction()).performTextInput("trip")
         compose.onNode(hasSetTextAction()).performImeAction()
         chooseSort("File size")
-        compose.onNodeWithContentDescription("Reverse order").performClick()
+        chooseBrowseOption("Reverse order")
         chooseType("Photos only")
         awaitOrder("trip-a.jpg", "trip-b.jpg")
         thumbnail(second).performClick()
-        compose.onNodeWithText(second.displayName).assertIsDisplayed()
-        compose.onNodeWithText("2 of 2", substring = true).assertIsDisplayed()
+        compose.onNodeWithTag("viewer_media").assertContentDescriptionEquals(second.displayName)
+        compose.onNodeWithText("2 of 2", substring = true).assertDoesNotExist()
         compose.onNodeWithContentDescription("Back").performClick()
         awaitOrder("trip-a.jpg", "trip-b.jpg")
     }
@@ -237,7 +241,7 @@ class MediaBrowseNavigationTest {
                 GalleryScreen(GalleryUiState(hasPermission = true, media = listOf(match, other)), {}, { _, _ -> }, browseState = state)
             }
         }
-        compose.onNodeWithContentDescription("Filter by date").performClick()
+        openDatePicker()
         compose.onNodeWithContentDescription("Switch to text input mode").performClick()
         compose.onNodeWithText("Start date").assertDoesNotExist()
         compose.onNodeWithText("End date").assertDoesNotExist()
@@ -247,10 +251,10 @@ class MediaBrowseNavigationTest {
         compose.runOnIdle {
             assertEquals(firstDay.plusDays(2).toEpochDay(), state.options.date)
         }
-        compose.onNodeWithContentDescription("Filter by date").performClick()
+        openDatePicker()
         compose.onNodeWithText("Cancel").performClick()
         awaitOrder("inside.jpg")
-        compose.onNodeWithContentDescription("Clear date").performClick()
+        chooseBrowseOption("Clear date")
         awaitOrder("inside.jpg", "outside.jpg")
         compose.runOnIdle { assertEquals(MediaBrowseOptions(MediaSort.Size, true, MediaKind.Photos), state.options) }
     }
@@ -262,17 +266,27 @@ class MediaBrowseNavigationTest {
             else -> date.year.toString()
         } }
 
-    private fun chooseSort(name: String) {
-        compose.onNodeWithContentDescription("Sort").performClick()
+    private fun chooseSort(name: String) = chooseBrowseOption(name)
+
+    private fun chooseType(name: String) = chooseBrowseOption(name)
+
+    private fun chooseBrowseOption(name: String) {
+        compose.onNodeWithContentDescription("Sort and filter").performClick()
         compose.onNode(hasText(name) and hasClickAction()).performClick()
     }
 
-    private fun chooseType(name: String) {
-        compose.onNodeWithContentDescription("Media type").performClick()
-        compose.onNode(hasText(name) and hasClickAction()).performClick()
+    private fun assertReverseOrderSelected() {
+        compose.onNodeWithContentDescription("Sort and filter").performClick()
+        compose.onNode(hasText("Reverse order") and hasClickAction()).assertIsSelected()
+        pressBack()
     }
 
-    private fun selectTab(name: String) = compose.onNode(hasText(name) and hasClickAction()).performClick()
+    private fun openDatePicker() {
+        compose.onNodeWithContentDescription("Sort and filter").performClick()
+        compose.onNode((hasText("Filter by date") or hasText("Date:", substring = true)) and hasClickAction()).performClick()
+    }
+
+    private fun selectTab(name: String) = compose.onNode((hasText(name) or hasContentDescription(name)) and hasClickAction()).performClick()
 
     private fun thumbnail(media: GalleryMedia): SemanticsNodeInteraction =
         compose.onNode(hasContentDescription(media.displayName) and hasClickAction())
@@ -288,6 +302,13 @@ class MediaBrowseNavigationTest {
 
     private fun awaitText(text: String, substring: Boolean = false) {
         compose.waitUntil(5_000) { compose.onAllNodes(hasText(text, substring)).fetchSemanticsNodes().size == 1 }
+    }
+
+    private fun awaitViewer(media: GalleryMedia) {
+        compose.waitUntil(5_000) {
+            compose.onAllNodes(hasTestTag("viewer_media") and hasContentDescription(media.displayName))
+                .fetchSemanticsNodes().size == 1
+        }
     }
 
     private fun showLibrary(

@@ -32,6 +32,7 @@ data class AppUpdateUiState(
     val downloadedApk: File? = null,
     val downloadFailure: UpdateFailure? = null,
     val message: Int? = null,
+    val updatesEnabled: Boolean = true,
 ) {
     val release: AppRelease? get() = (result as? UpdateCheckResult.Available)?.release
     val busy: Boolean get() = isChecking || isDownloading
@@ -40,8 +41,9 @@ data class AppUpdateUiState(
 class AppUpdateViewModel(
     private val repository: AppUpdateRepository,
     currentVersion: String = BuildConfig.VERSION_NAME,
+    updatesEnabled: Boolean = true,
 ) : ViewModel() {
-    private val state = MutableStateFlow(AppUpdateUiState(currentVersion = currentVersion))
+    private val state = MutableStateFlow(AppUpdateUiState(currentVersion = currentVersion, updatesEnabled = updatesEnabled))
     val uiState = state.asStateFlow()
     private var reportCheckResult = false
     private var downloadJob: Job? = null
@@ -51,7 +53,7 @@ class AppUpdateViewModel(
     }
 
     fun checkForUpdates(userInitiated: Boolean = true) {
-        if (state.value.isDownloading) return
+        if (!state.value.updatesEnabled || state.value.isDownloading) return
         if (state.value.isChecking) {
             reportCheckResult = reportCheckResult || userInitiated
             return
@@ -127,7 +129,12 @@ class AppUpdateViewModel(
 
     companion object {
         val Factory = viewModelFactory {
-            initializer { AppUpdateViewModel(GitHubUpdateRepository(checkNotNull(this[APPLICATION_KEY]))) }
+            initializer {
+                AppUpdateViewModel(
+                    GitHubUpdateRepository(checkNotNull(this[APPLICATION_KEY])),
+                    updatesEnabled = !BuildConfig.DEBUG,
+                )
+            }
         }
     }
 }

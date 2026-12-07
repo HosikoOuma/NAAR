@@ -6,6 +6,9 @@ import android.net.Uri
 import android.view.KeyEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertContentDescriptionEquals
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -60,9 +63,11 @@ class ExternalMediaActivityTest {
         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     }
 
-    private fun awaitTitle(file: File) {
-        compose.waitUntil(10_000) { compose.onAllNodesWithText(file.name).fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithText(file.name).assertIsDisplayed()
+    private fun awaitMedia(file: File) {
+        compose.waitUntil(10_000) {
+            compose.onAllNodes(hasTestTag("viewer_media") and hasContentDescription(file.name)).fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithTag("viewer_media").assertContentDescriptionEquals(file.name)
     }
 
     @After
@@ -74,7 +79,7 @@ class ExternalMediaActivityTest {
     fun opensContentUriWithInformationAndWithoutGalleryManagementActions() {
         val file = photo()
         ActivityScenario.launch<ExternalMediaActivity>(viewIntent(file)).use {
-            awaitTitle(file)
+            awaitMedia(file)
             compose.onNodeWithContentDescription("Tags").assertDoesNotExist()
             compose.onNodeWithContentDescription("Delete").assertDoesNotExist()
             compose.onNodeWithContentDescription("File actions").assertDoesNotExist()
@@ -104,7 +109,10 @@ class ExternalMediaActivityTest {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
         })
         try {
-            compose.waitUntil(10_000) { compose.onAllNodesWithText(name).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty() }
+            compose.waitUntil(10_000) {
+                compose.onAllNodes(hasTestTag("viewer_media") and hasContentDescription(name))
+                    .fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty()
+            }
             context.contentResolver.openAssetFileDescriptor(uri, "r").use { assertNotNull(it) }
             compose.onNodeWithTag("viewer_media").performTouchInput {
                 swipeUp(startY = height * 0.65f, endY = height * 0.30f)
@@ -135,14 +143,14 @@ class ExternalMediaActivityTest {
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
         ActivityScenario.launch<ExternalMediaActivity>(intent).use { scenario ->
-            awaitTitle(first)
-            compose.onNodeWithText("1 of 2").assertIsDisplayed()
+            awaitMedia(first)
+            compose.onNodeWithText("1 of 2").assertDoesNotExist()
             compose.onRoot().performTouchInput { swipeLeft() }
-            awaitTitle(second)
-            compose.onNodeWithText("2 of 2").assertIsDisplayed()
+            awaitMedia(second)
+            compose.onNodeWithText("2 of 2").assertDoesNotExist()
             scenario.recreate()
-            awaitTitle(second)
-            compose.onNodeWithText("2 of 2").assertIsDisplayed()
+            awaitMedia(second)
+            compose.onNodeWithText("2 of 2").assertDoesNotExist()
         }
     }
 
@@ -153,15 +161,15 @@ class ExternalMediaActivityTest {
         // ActivityScenario matches lifecycle events by action/data/type; change the stream extra
         // so it can keep tracking the activity after onNewIntent updates Activity.intent.
         ActivityScenario.launch<ExternalMediaActivity>(sendIntent(uri(first))).use { scenario ->
-            awaitTitle(first)
+            awaitMedia(first)
             scenario.onActivity { activity ->
                 activity.startActivity(sendIntent(uri(second)).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP))
             }
-            awaitTitle(second)
-            compose.onNodeWithText(first.name).assertDoesNotExist()
+            awaitMedia(second)
+            compose.onNode(hasTestTag("viewer_media") and hasContentDescription(first.name)).assertDoesNotExist()
             scenario.recreate()
-            awaitTitle(second)
-            compose.onNodeWithText("1 of 1").assertIsDisplayed()
+            awaitMedia(second)
+            compose.onNodeWithText("1 of 1").assertDoesNotExist()
         }
     }
 

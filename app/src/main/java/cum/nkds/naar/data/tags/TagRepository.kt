@@ -35,6 +35,33 @@ class TagRepository(val database: TagDatabase) {
         }
     }
 
+    suspend fun renameTag(tagId: String, name: String) = withContext(Dispatchers.IO) {
+        if (name.isBlank()) throw TagEditException(R.string.tag_name_required)
+        if (name.length > 512) throw TagEditException(R.string.tag_name_too_long)
+        database.withTransaction {
+            val tags = dao.tags()
+            val current = tags.firstOrNull { it.id == tagId } ?: throw TagEditException(R.string.tag_unavailable)
+            if (current.name == name) return@withTransaction
+            if (tags.any { it.id != tagId && it.name == name }) throw TagEditException(R.string.tag_name_exists)
+            dao.updateTags(listOf(current.copy(name = name)))
+        }
+    }
+
+    /** Move a tag one position up or down without changing any assignments. */
+    suspend fun moveTag(tagId: String, offset: Int) = withContext(Dispatchers.IO) {
+        require(offset == -1 || offset == 1) { "Tag movement must be one position." }
+        database.withTransaction {
+            val tags = dao.tags().toMutableList()
+            val currentIndex = tags.indexOfFirst { it.id == tagId }
+            if (currentIndex < 0) throw TagEditException(R.string.tag_unavailable)
+            val targetIndex = (currentIndex + offset).coerceIn(0, tags.lastIndex)
+            if (targetIndex == currentIndex) return@withTransaction
+            val current = tags.removeAt(currentIndex)
+            tags.add(targetIndex, current)
+            dao.updateTags(tags.mapIndexed { index, tag -> tag.copy(displayOrder = index.toLong()) })
+        }
+    }
+
     suspend fun deleteTag(tagId: String) = withContext(Dispatchers.IO) {
         database.withTransaction {
             dao.removeTagAssignments(tagId)

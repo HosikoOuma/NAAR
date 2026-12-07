@@ -7,10 +7,11 @@ import android.graphics.Gainmap
 import android.net.Uri
 import android.os.Build
 import androidx.activity.ComponentActivity
+import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
-import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
@@ -45,15 +46,15 @@ class ViewerHdrTest {
             }
             compose.onNode(hasContentDescription(hdr.displayName) and hasClickAction()).performClick()
             awaitMode(ActivityInfo.COLOR_MODE_HDR)
-            compose.onNodeWithText(hdr.displayName).assertExists()
+            compose.onNodeWithTag("viewer_media").assertContentDescriptionEquals(hdr.displayName)
 
-            compose.onNode(hasContentDescription(hdr.displayName) and !hasClickAction())
+            compose.onNodeWithTag("viewer_media")
                 .performTouchInput { swipeLeft() }
-            compose.onNodeWithText(sdr.displayName).assertExists()
+            compose.onNodeWithTag("viewer_media").assertContentDescriptionEquals(sdr.displayName)
             awaitMode(originalMode)
-            compose.onNode(hasContentDescription(sdr.displayName) and !hasClickAction())
+            compose.onNodeWithTag("viewer_media")
                 .performTouchInput { swipeRight() }
-            compose.onNodeWithText(hdr.displayName).assertExists()
+            compose.onNodeWithTag("viewer_media").assertContentDescriptionEquals(hdr.displayName)
             awaitMode(ActivityInfo.COLOR_MODE_HDR)
 
             compose.runOnIdle { compose.activity.onBackPressedDispatcher.onBackPressed() }

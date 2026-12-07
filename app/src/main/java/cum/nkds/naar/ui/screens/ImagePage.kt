@@ -86,7 +86,8 @@ internal fun ImagePage(
             key(retry) {
                 AsyncImage(
                     model = request,
-                    contentDescription = media.displayName,
+                    // The viewer pager labels the current photo or video.
+                    contentDescription = null,
                     contentScale = ContentScale.Fit,
                     modifier = modifier.drawWithContent {
                         // Observe inside the image's draw layer, not just the window or composition.

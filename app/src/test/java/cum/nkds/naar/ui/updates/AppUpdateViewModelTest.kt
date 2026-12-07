@@ -40,6 +40,22 @@ class AppUpdateViewModelTest {
     }
 
     @Test
+    fun disabledUpdatesSkipStartupAndManualChecks() = runTest {
+        val repository = FakeRepository().apply { result = UpdateCheckResult.Available(release) }
+        val model = model(repository, updatesEnabled = false)
+        advanceUntilIdle()
+        model.checkForUpdates()
+        model.downloadUpdate()
+        advanceUntilIdle()
+        assertEquals(0, repository.checks)
+        assertEquals(0, repository.downloads)
+        assertFalse(model.uiState.value.updatesEnabled)
+        assertFalse(model.uiState.value.busy)
+        assertFalse(model.uiState.value.showDialog)
+        assertNull(model.uiState.value.result)
+    }
+
+    @Test
     fun startupChecksOnceAndOnlyShowsDialogForANewerRelease() = runTest {
         val repository = FakeRepository()
         val model = model(repository)
@@ -163,9 +179,10 @@ class AppUpdateViewModelTest {
         assertNull(model.uiState.value.downloadedApk)
     }
 
-    private fun model(repository: FakeRepository): AppUpdateViewModel = AppUpdateViewModel(repository, "1.0").also {
-        stores += ViewModelStore().apply { put("updates", it) }
-    }
+    private fun model(repository: FakeRepository, updatesEnabled: Boolean = true): AppUpdateViewModel =
+        AppUpdateViewModel(repository, "1.0", updatesEnabled).also {
+            stores += ViewModelStore().apply { put("updates", it) }
+        }
 
     private class FakeRepository : AppUpdateRepository {
         var checks = 0

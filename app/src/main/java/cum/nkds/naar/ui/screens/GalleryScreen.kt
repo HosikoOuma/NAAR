@@ -190,6 +190,8 @@ fun MediaGrid(
     onShuffleClick: (() -> Unit)? = null,
     contentTopPadding: Dp = 0.dp,
     sort: MediaSort = MediaSort.DateAdded,
+    showDateBubble: Boolean = true,
+    header: (@Composable () -> Unit)? = null,
     onMediaClick: (Int) -> Unit,
 ) {
     val gridState = rememberMasonryGridState()
@@ -235,14 +237,17 @@ fun MediaGrid(
             modifier = Modifier.fillMaxSize().layerBackdrop(gridBackdrop),
             selection = selection,
             contentTopPadding = contentTopPadding,
+            header = header,
             onMediaClick = onMediaClick,
         )
-        ScrollingMediaDateBubble(
-            media = media,
-            sort = sort,
-            state = gridState,
-            modifier = Modifier.padding(top = contentTopPadding),
-        )
+        if (showDateBubble) {
+            ScrollingMediaDateBubble(
+                media = media,
+                sort = sort,
+                state = gridState,
+                modifier = Modifier.padding(top = contentTopPadding),
+            )
+        }
         GridScrollbar(state = gridState)
         if (showShuffleButton && onShuffleClick != null && media.isNotEmpty() && selection?.isActive != true) {
             val description = stringResource(R.string.shuffle_media)
