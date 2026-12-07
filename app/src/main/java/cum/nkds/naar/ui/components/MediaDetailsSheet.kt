@@ -11,8 +11,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
 import cum.nkds.naar.ui.glass.LiquidButton as FilledTonalButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SheetValue
@@ -32,6 +35,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import cum.nkds.naar.R
+import cum.nkds.naar.PhotoEditorActivity
 import cum.nkds.naar.data.GalleryMedia
 import cum.nkds.naar.data.ImageDisplayInfo
 import cum.nkds.naar.data.MediaDetails
@@ -88,11 +92,26 @@ fun MediaDetailsSheet(media: GalleryMedia, imageInfo: ImageDisplayInfo? = null, 
                 TextButton(onClick = dismiss) { Text(stringResource(R.string.done)) }
             }
             if (!media.isVideo && !media.isTrashed) {
-                FilledTonalButton(
-                    onClick = { if (setPhotoAsWallpaper(context, media)) dismiss() },
+                Row(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    Text(stringResource(R.string.set_as_wallpaper))
+                    FilledTonalButton(
+                        onClick = { if (setPhotoAsWallpaper(context, media)) dismiss() },
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Text(stringResource(R.string.set_as_wallpaper))
+                    }
+                    BrowseIconButton(
+                        description = stringResource(R.string.editor_edit_photo),
+                        onClick = {
+                            context.startActivity(PhotoEditorActivity.intent(context, media))
+                            dismiss()
+                        },
+                    ) { tint ->
+                        Icon(Icons.Rounded.Edit, contentDescription = null, tint = tint)
+                    }
                 }
             }
             SelectionContainer(modifier = Modifier.weight(1f)) {

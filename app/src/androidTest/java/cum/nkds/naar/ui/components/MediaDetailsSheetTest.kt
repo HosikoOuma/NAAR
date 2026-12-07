@@ -17,6 +17,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.platform.app.InstrumentationRegistry
@@ -135,9 +136,11 @@ class MediaDetailsSheetTest {
         compose.setContent { NaarTheme { MediaDetailsSheet(media, onDismiss = {}) } }
         compose.onNodeWithText("Media information").assertIsDisplayed()
         compose.onNodeWithText("Set as wallpaper").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Edit photo").assertDoesNotExist()
 
         compose.runOnIdle { media = photo.copy(isTrashed = true) }
         compose.onNodeWithText("Media information").assertIsDisplayed()
         compose.onNodeWithText("Set as wallpaper").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Edit photo").assertDoesNotExist()
     }
 }
