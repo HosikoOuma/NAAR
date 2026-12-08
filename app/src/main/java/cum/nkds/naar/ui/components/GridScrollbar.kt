@@ -21,6 +21,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -54,9 +55,13 @@ fun BoxScope.GridScrollbar(state: LazyStaggeredGridState, modifier: Modifier = M
 }
 
 @Composable
-internal fun BoxScope.GridScrollbar(state: MasonryGridState, modifier: Modifier = Modifier) {
+internal fun BoxScope.GridScrollbar(
+    state: MasonryGridState,
+    modifier: Modifier = Modifier,
+    onDraggingChange: (Boolean) -> Unit = {},
+) {
     val scope = rememberCoroutineScope()
-    Scrollbar(state = state, modifier = modifier) { fraction ->
+    Scrollbar(state = state, modifier = modifier, onDraggingChange = onDraggingChange) { fraction ->
         scope.launch { state.scrollToFraction(fraction) }
     }
 }
@@ -65,6 +70,7 @@ internal fun BoxScope.GridScrollbar(state: MasonryGridState, modifier: Modifier 
 private fun BoxScope.Scrollbar(
     state: ScrollableState,
     modifier: Modifier,
+    onDraggingChange: (Boolean) -> Unit = {},
     onScrollToFraction: (Float) -> Unit,
 ) {
     val indicator = state.scrollIndicatorState ?: return
@@ -73,6 +79,7 @@ private fun BoxScope.Scrollbar(
     if (contentSize <= viewportSize || viewportSize <= 0f) return
 
     var dragging by remember(state) { mutableStateOf(false) }
+    val currentOnDraggingChange by rememberUpdatedState(onDraggingChange)
     val alpha = remember(state) { Animatable(0f) }
     val visible by remember(alpha) { derivedStateOf { alpha.value > 0f } }
     LaunchedEffect(state, alpha) {
@@ -110,6 +117,7 @@ private fun BoxScope.Scrollbar(
                     val down = awaitFirstDown()
                     down.consume()
                     dragging = true
+                    currentOnDraggingChange(true)
                     val contentSize = indicator.contentSize.toFloat()
                     val viewportSize = indicator.viewportSize.toFloat()
                     val fraction = indicator.scrollFraction()
@@ -137,6 +145,7 @@ private fun BoxScope.Scrollbar(
                         } while (event.changes.any { it.id == down.id && it.pressed })
                     } finally {
                         dragging = false
+                        currentOnDraggingChange(false)
                     }
                 }
             },

@@ -1,0 +1,26 @@
+<resources>
+    <string name="video_editor_edit">Редактировать видео</string>
+    <string name="video_editor_title">Видеоредактор</string>
+    <string name="video_editor_trim">Обрезка</string>
+    <string name="video_editor_crop">Кадр</string>
+    <string name="video_editor_crop_gesture">Кадрирование видео: тяните за угол, чтобы изменить рамку, или перемещайте её изнутри</string>
+    <string name="video_editor_playback">Просмотр</string>
+    <string name="video_editor_range">Выбранный фрагмент видео</string>
+    <string name="video_editor_start">Начало</string>
+    <string name="video_editor_end">Конец</string>
+    <string name="video_editor_duration">Результат: %1$s</string>
+    <string name="video_editor_trim_hint">Перетаскивайте маркеры, чтобы выбрать начало и конец.</string>
+    <string name="video_editor_reset_trim">Видео целиком</string>
+    <string name="video_editor_no_audio">В этом видео нет звуковой дорожки.</string>
+    <string name="video_editor_remove_audio">Удалить звук</string>
+    <string name="video_editor_preview">Предпросмотр видео</string>
+    <string name="video_editor_export_note">Копия MP4 будет сохранена в Movies/NAAR. Видео HDR будет преобразовано в SDR.</string>
+    <string name="video_editor_saved">Копия сохранена в Movies/NAAR</string>
+    <string name="video_editor_saving">Сохранение видео…</string>
+    <string name="video_editor_progress">%1$d%%</string>
+    <string name="video_editor_cancel_export">Отменить сохранение</string>
+    <string name="video_editor_reset_message">Вернуть исходное видео? Это действие можно отменить.</string>
+    <string name="video_editor_discard_message">Изменения видео не сохранены.</string>
+    <string name="video_editor_load_error">Не удалось открыть видео. Проверьте доступ и повторите попытку.</string>
+    <string name="video_editor_save_error">Не удалось сохранить видео. Проверьте свободное место и доступ к видео, затем повторите попытку.</string>
+</resources>

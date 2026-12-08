@@ -5,7 +5,6 @@ import android.content.Intent
 import android.net.Uri
 import android.provider.DocumentsContract
 import android.os.Bundle
-import androidx.appcompat.app.AppCompatActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -42,7 +41,7 @@ import cum.nkds.naar.ui.theme.NaarTheme
 import cum.nkds.naar.ui.updates.AppUpdateHost
 import cum.nkds.naar.ui.updates.AppUpdateViewModel
 
-class MainActivity : AppCompatActivity() {
+class MainActivity : NaarActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()

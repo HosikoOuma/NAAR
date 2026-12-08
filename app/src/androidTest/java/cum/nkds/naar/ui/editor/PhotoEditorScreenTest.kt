@@ -110,7 +110,7 @@ class PhotoEditorScreenTest {
                 awaitPhoto()
                 compose.onNodeWithText(text(R.string.editor_crop)).performClick()
                 compose.onNodeWithText("1:1").performClick()
-                compose.onNodeWithText(text(R.string.editor_save_copy)).performClick()
+                compose.onNodeWithContentDescription(text(R.string.editor_save_copy)).performClick()
                 compose.onNodeWithText("PNG").performClick()
                 compose.onNodeWithText("75%").performClick()
                 compose.onNodeWithText(text(R.string.media_info_pixels, 180, 180)).assertIsDisplayed()

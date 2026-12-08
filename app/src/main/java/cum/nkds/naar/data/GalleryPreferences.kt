@@ -28,6 +28,9 @@ class GalleryPreferences(private val preferences: SharedPreferences) {
     private val _blurTrash = MutableStateFlow(preferences.getBoolean(BLUR_TRASH, false))
     val blurTrash = _blurTrash.asStateFlow()
 
+    private val _hideContentInRecents = MutableStateFlow(preferences.getBoolean(HIDE_CONTENT_IN_RECENTS, false))
+    val hideContentInRecents = _hideContentInRecents.asStateFlow()
+
     private val _blurredFolderIds = MutableStateFlow(
         preferences.getStringSet(BLURRED_FOLDER_IDS, emptySet()).orEmpty().toSet(),
     )
@@ -63,6 +66,8 @@ class GalleryPreferences(private val preferences: SharedPreferences) {
 
     fun setBlurTrash(enabled: Boolean) = setBoolean(BLUR_TRASH, enabled, _blurTrash)
 
+    fun setHideContentInRecents(enabled: Boolean) = setBoolean(HIDE_CONTENT_IN_RECENTS, enabled, _hideContentInRecents)
+
     fun setFolderBlurred(folderId: String, blurred: Boolean) {
         val current = _blurredFolderIds.value
         saveBlurredFolders(if (blurred) current + folderId else current - folderId)
@@ -96,6 +101,7 @@ class GalleryPreferences(private val preferences: SharedPreferences) {
         const val BLUR_PREVIEWS = "blur_previews"
         const val BLUR_FOLDERS = "blur_folders"
         const val BLUR_TRASH = "blur_trash"
+        const val HIDE_CONTENT_IN_RECENTS = "hide_content_in_recents"
         const val BLURRED_FOLDER_IDS = "blurred_folder_ids"
     }
 }

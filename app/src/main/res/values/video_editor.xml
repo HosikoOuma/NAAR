@@ -1,0 +1,26 @@
+<resources>
+    <string name="video_editor_edit">Edit video</string>
+    <string name="video_editor_title">Video editor</string>
+    <string name="video_editor_trim">Trim</string>
+    <string name="video_editor_crop">Crop</string>
+    <string name="video_editor_crop_gesture">Crop video: drag a corner to resize the frame, or drag inside to move it</string>
+    <string name="video_editor_playback">Playback</string>
+    <string name="video_editor_range">Selected video fragment</string>
+    <string name="video_editor_start">Start</string>
+    <string name="video_editor_end">End</string>
+    <string name="video_editor_duration">Result: %1$s</string>
+    <string name="video_editor_trim_hint">Drag the handles to choose the beginning and end.</string>
+    <string name="video_editor_reset_trim">Use full video</string>
+    <string name="video_editor_no_audio">This video has no audio track.</string>
+    <string name="video_editor_remove_audio">Remove sound</string>
+    <string name="video_editor_preview">Video preview</string>
+    <string name="video_editor_export_note">An MP4 copy will be saved to Movies/NAAR. HDR video will be converted to SDR.</string>
+    <string name="video_editor_saved">Copy saved to Movies/NAAR</string>
+    <string name="video_editor_saving">Saving video…</string>
+    <string name="video_editor_progress">%1$d%%</string>
+    <string name="video_editor_cancel_export">Cancel saving</string>
+    <string name="video_editor_reset_message">Return to the original video? You can undo this action.</string>
+    <string name="video_editor_discard_message">Your video edits have not been saved.</string>
+    <string name="video_editor_load_error">Could not open this video. Check access and try again.</string>
+    <string name="video_editor_save_error">Could not save the video. Check free space and video access, then try again.</string>
+</resources>

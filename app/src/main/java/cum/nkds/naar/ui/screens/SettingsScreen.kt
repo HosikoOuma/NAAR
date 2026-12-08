@@ -67,6 +67,7 @@ fun SettingsScreen(
 ) {
     val preferences = (LocalContext.current.applicationContext as NaarApplication).galleryPreferences
     val showShuffleButton by preferences.showShuffleButton.collectAsStateWithLifecycle()
+    val hideContentInRecents by preferences.hideContentInRecents.collectAsStateWithLifecycle()
     val blurPreviews by preferences.blurPreviews.collectAsStateWithLifecycle()
     val blurTrash by preferences.blurTrash.collectAsStateWithLifecycle()
     var language by remember(LocalConfiguration.current) { mutableStateOf(AppLanguage.current()) }
@@ -118,6 +119,12 @@ fun SettingsScreen(
             HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
 
             Text(stringResource(R.string.privacy), style = MaterialTheme.typography.titleLarge)
+            SettingsSwitch(
+                title = stringResource(R.string.hide_content_in_recents),
+                description = stringResource(R.string.hide_content_in_recents_description),
+                checked = hideContentInRecents,
+                onCheckedChange = preferences::setHideContentInRecents,
+            )
             SettingsSwitch(
                 title = stringResource(R.string.blur_media_previews),
                 description = stringResource(R.string.blur_media_previews_description),

@@ -31,6 +31,7 @@ import cum.nkds.naar.ui.glass.LiquidTextButton as TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.key
@@ -195,6 +196,7 @@ fun MediaGrid(
     onMediaClick: (Int) -> Unit,
 ) {
     val gridState = rememberMasonryGridState()
+    var isScrollbarDragging by remember(gridState) { mutableStateOf(false) }
     val columns by preferences.gridColumns.collectAsStateWithLifecycle()
     val showShuffleButton by preferences.showShuffleButton.collectAsStateWithLifecycle()
     val blurSettings = rememberMediaBlurSettings(preferences)
@@ -246,9 +248,10 @@ fun MediaGrid(
                 sort = sort,
                 state = gridState,
                 modifier = Modifier.padding(top = contentTopPadding),
+                isScrollbarDragging = isScrollbarDragging,
             )
         }
-        GridScrollbar(state = gridState)
+        GridScrollbar(state = gridState, onDraggingChange = { isScrollbarDragging = it })
         if (showShuffleButton && onShuffleClick != null && media.isNotEmpty() && selection?.isActive != true) {
             val description = stringResource(R.string.shuffle_media)
             CompositionLocalProvider(LocalLiquidBackdrop provides gridBackdrop) {

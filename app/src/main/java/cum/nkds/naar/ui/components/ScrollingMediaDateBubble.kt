@@ -40,6 +40,7 @@ internal fun BoxScope.ScrollingMediaDateBubble(
     state: MasonryGridState,
     modifier: Modifier = Modifier,
     sort: MediaSort = MediaSort.DateAdded,
+    isScrollbarDragging: Boolean = false,
 ) {
     val date by remember(media, state, sort) {
         derivedStateOf { state.firstVisibleItemIndex?.let(media::getOrNull)?.browseDate(sort)?.takeIf { it > 0L } }
@@ -53,8 +54,8 @@ internal fun BoxScope.ScrollingMediaDateBubble(
     }
     var visible by remember(state) { mutableStateOf(false) }
 
-    LaunchedEffect(state) {
-        snapshotFlow { state.isScrollInProgress }.collectLatest { scrolling ->
+    LaunchedEffect(state, isScrollbarDragging) {
+        snapshotFlow { state.isScrollInProgress || isScrollbarDragging }.collectLatest { scrolling ->
             if (scrolling) {
                 visible = true
             } else {

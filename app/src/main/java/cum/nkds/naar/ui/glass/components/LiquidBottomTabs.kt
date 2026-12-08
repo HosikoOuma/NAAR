@@ -70,6 +70,7 @@ internal fun LiquidBottomTabs(
     backdrop: Backdrop,
     tabsCount: Int,
     modifier: Modifier = Modifier,
+    enabled: Boolean = true,
     content: @Composable RowScope.() -> Unit,
 ) {
     require(tabsCount > 1) { "Bottom tabs require at least two destinations." }
@@ -79,8 +80,9 @@ internal fun LiquidBottomTabs(
     val tabsBackdrop = rememberLayerBackdrop()
     val tintLayer = rememberGraphicsLayer()
     val currentIndex by rememberUpdatedState(selectedTabIndex)
+    val currentEnabled by rememberUpdatedState(enabled)
     val currentOnSelected by rememberUpdatedState(onTabSelected)
-    BoxWithConstraints(modifier, contentAlignment = Alignment.CenterStart) {
+    BoxWithConstraints(modifier.alpha(if (enabled) 1f else 0.38f), contentAlignment = Alignment.CenterStart) {
         val density = LocalDensity.current
         val width = constraints.maxWidth.toFloat().coerceAtLeast(1f)
         val tabWidth = with(density) { (width - 8.dp.toPx()).coerceAtLeast(1f) / tabsCount }
@@ -104,7 +106,7 @@ internal fun LiquidBottomTabs(
                     val target = dragIndex.roundToInt().coerceIn(0, tabsCount - 1)
                     animateToValue(target.toFloat())
                     scope.launch { offsetAnimation.animateTo(0f, spring(1f, 300f, 0.5f)) }
-                    if (target != currentIndex) currentOnSelected(target)
+                    if (currentEnabled && target != currentIndex) currentOnSelected(target)
                 },
                 onDragCancelled = {
                     animateToValue(currentIndex.toFloat())
@@ -185,7 +187,7 @@ internal fun LiquidBottomTabs(
                     translationX = animation.value * tabWidth * (if (isLtr) 1f else -1f) + panelOffset()
                 }
                 .clearAndSetSemantics {}
-                .then(highlight.gestureModifier).then(animation.pressModifier).then(animation.modifier)
+                .then(if (enabled) highlight.gestureModifier.then(animation.pressModifier).then(animation.modifier) else Modifier)
                 .drawBackdrop(
                     backdrop = rememberCombinedBackdrop(backdrop, tabsBackdrop),
                     shape = { Capsule() },

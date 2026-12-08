@@ -36,6 +36,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import cum.nkds.naar.R
 import cum.nkds.naar.PhotoEditorActivity
+import cum.nkds.naar.VideoEditorActivity
 import cum.nkds.naar.data.GalleryMedia
 import cum.nkds.naar.data.ImageDisplayInfo
 import cum.nkds.naar.data.MediaDetails
@@ -112,6 +113,18 @@ fun MediaDetailsSheet(media: GalleryMedia, imageInfo: ImageDisplayInfo? = null, 
                     ) { tint ->
                         Icon(Icons.Rounded.Edit, contentDescription = null, tint = tint)
                     }
+                }
+            }
+            if (media.isVideo && !media.isTrashed) {
+                FilledTonalButton(
+                    onClick = {
+                        context.startActivity(VideoEditorActivity.intent(context, media))
+                        dismiss()
+                    },
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 12.dp),
+                ) {
+                    Icon(Icons.Rounded.Edit, contentDescription = null)
+                    Text(stringResource(R.string.video_editor_edit), Modifier.padding(start = 8.dp))
                 }
             }
             SelectionContainer(modifier = Modifier.weight(1f)) {

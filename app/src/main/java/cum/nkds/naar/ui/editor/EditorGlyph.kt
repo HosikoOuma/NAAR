@@ -13,7 +13,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.rotate
 
-internal enum class EditorGlyph { Crop, Adjust, Filters, Draw, Undo, Redo, Rotate, FlipHorizontal, FlipVertical, Compare, Reset }
+internal enum class EditorGlyph { Trim, Crop, Adjust, Filters, Draw, Undo, Redo, Rotate, FlipHorizontal, FlipVertical, Compare, Reset, Save }
 
 @Composable
 internal fun EditorGlyph(glyph: EditorGlyph, color: Color, modifier: Modifier = Modifier) {
@@ -23,6 +23,12 @@ internal fun EditorGlyph(glyph: EditorGlyph, color: Color, modifier: Modifier = 
             fun line(x1: Float, y1: Float, x2: Float, y2: Float) =
                 drawLine(color, Offset(x1, y1), Offset(x2, y2), 1.8f, StrokeCap.Round)
             when (glyph) {
+                EditorGlyph.Trim -> {
+                    drawCircle(color, 3f, Offset(6f, 6f), style = stroke)
+                    drawCircle(color, 3f, Offset(6f, 18f), style = stroke)
+                    line(8.2f, 8.2f, 21f, 21f)
+                    line(8.2f, 15.8f, 21f, 3f)
+                }
                 EditorGlyph.Crop -> {
                     val path = Path().apply { moveTo(7f, 3f); lineTo(7f, 17f); lineTo(21f, 17f)
                         moveTo(3f, 7f); lineTo(17f, 7f); lineTo(17f, 21f) }
@@ -70,6 +76,15 @@ internal fun EditorGlyph(glyph: EditorGlyph, color: Color, modifier: Modifier = 
                     drawRect(color, Offset(4f, 5f), Size(16f, 14f), style = stroke)
                     line(12f, 2f, 12f, 22f)
                     drawRect(color.copy(alpha = .6f), Offset(4f, 5f), Size(8f, 14f))
+                }
+                EditorGlyph.Save -> {
+                    val path = Path().apply {
+                        moveTo(3f, 3f); lineTo(17f, 3f); lineTo(21f, 7f)
+                        lineTo(21f, 21f); lineTo(3f, 21f); close()
+                        moveTo(7f, 3f); lineTo(7f, 9f); lineTo(15f, 9f); lineTo(15f, 3f)
+                        moveTo(7f, 21f); lineTo(7f, 14f); lineTo(17f, 14f); lineTo(17f, 21f)
+                    }
+                    drawPath(path, color, style = stroke)
                 }
             }
         }

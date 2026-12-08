@@ -203,6 +203,8 @@
     <string name="history_load_error">Не удалось загрузить историю просмотров. Попробуйте перезапустить приложение.</string>
     <string name="history_save_error">Не удалось сохранить последний просмотр. Проверьте свободное место и попробуйте снова.</string>
     <string name="history_clear_error">Не удалось очистить историю просмотров. Попробуйте снова.</string>
+    <string name="hide_content_in_recents">Скрывать содержимое в недавних приложениях</string>
+    <string name="hide_content_in_recents_description">Скрывать снимок экрана приложения в списке недавних. В Android 12 и 12L также блокируются снимки и запись экрана, пока настройка включена.</string>
     <string name="blur_media_previews">Размывать миниатюры файлов</string>
     <string name="blur_media_previews_description">Размывать миниатюры в галерее, поиске, истории просмотров и внутри папок.</string>
     <string name="blur_folder_covers">Размывать обложки папок</string>

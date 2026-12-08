@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -77,6 +76,7 @@ import cum.nkds.naar.data.editor.photoColorMatrix
 import cum.nkds.naar.ui.components.BrowseIconButton
 import cum.nkds.naar.ui.components.ViewerSystemBars
 import cum.nkds.naar.ui.glass.LocalLiquidBackdrop
+import cum.nkds.naar.ui.glass.LiquidGlassBottomBar
 import cum.nkds.naar.ui.glass.LiquidAlertDialog as AlertDialog
 import cum.nkds.naar.ui.glass.LiquidButton as Button
 import cum.nkds.naar.ui.glass.LiquidFilterChip as FilterChip
@@ -144,8 +144,8 @@ fun PhotoEditorScreen(state: PhotoEditorUiState, model: PhotoEditorViewModel, on
                     }
                     Text(stringResource(R.string.editor_title), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium,
                         maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Button(onClick = { model.commit(); showExport = true }, enabled = enabled) {
-                        Text(stringResource(R.string.editor_save_copy))
+                    BrowseIconButton(stringResource(R.string.editor_save_copy), { model.commit(); showExport = true }, enabled) {
+                        EditorGlyph(EditorGlyph.Save, it, Modifier.size(24.dp))
                     }
                 }
                 Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -184,28 +184,21 @@ fun PhotoEditorScreen(state: PhotoEditorUiState, model: PhotoEditorViewModel, on
                             }
                         }
                         val controls: @Composable (Modifier) -> Unit = { modifier ->
-                            Column(modifier) {
+                            Column(modifier, verticalArrangement = Arrangement.SpaceBetween) {
                                 EditorToolPanel(photo, state.edit, tool, enabled && !compare, cropAspect,
                                     onCropAspect = { cropAspect = it }, brushColor = brushColor, brushWidth = brushWidth,
                                     onBrushColor = { brushColor = it }, onBrushWidth = { brushWidth = it },
                                     onPreview = model::preview, onCommit = model::commit,
                                     onFinishGesture = { model.commit() },
                                     modifier = Modifier.weight(1f, fill = false))
-                                Row(Modifier.fillMaxWidth().padding(8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    EditorTool.entries.forEach { item ->
-                                        Button(onClick = { model.commit(); compare = false; toolName = item.name },
-                                            enabled = enabled, selected = item == tool,
-                                            contentPadding = PaddingValues(horizontal = 4.dp, vertical = 8.dp),
-                                            modifier = Modifier.weight(1f).height(64.dp).semantics { selected = item == tool },
-                                        ) {
-                                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                                EditorGlyph(item.glyph, Color.White, Modifier.size(22.dp))
-                                                Spacer(Modifier.height(4.dp))
-                                                Text(stringResource(item.label), style = MaterialTheme.typography.labelSmall,
-                                                    maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                            }
-                                        }
-                                    }
+                                LiquidGlassBottomBar(
+                                    selectedIndex = tool.ordinal,
+                                    onSelected = { model.commit(); compare = false; toolName = EditorTool.entries[it].name },
+                                    labels = EditorTool.entries.map { stringResource(it.label) },
+                                    modifier = Modifier.fillMaxWidth().padding(8.dp),
+                                    enabled = enabled,
+                                ) { index, tint ->
+                                    EditorGlyph(EditorTool.entries[index].glyph, tint, Modifier.size(22.dp))
                                 }
                             }
                         }

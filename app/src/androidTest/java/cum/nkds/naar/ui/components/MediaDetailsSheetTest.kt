@@ -137,10 +137,14 @@ class MediaDetailsSheetTest {
         compose.onNodeWithText("Media information").assertIsDisplayed()
         compose.onNodeWithText("Set as wallpaper").assertDoesNotExist()
         compose.onNodeWithContentDescription("Edit photo").assertDoesNotExist()
+        compose.onNodeWithText("Edit video").assertIsDisplayed()
 
         compose.runOnIdle { media = photo.copy(isTrashed = true) }
         compose.onNodeWithText("Media information").assertIsDisplayed()
         compose.onNodeWithText("Set as wallpaper").assertDoesNotExist()
         compose.onNodeWithContentDescription("Edit photo").assertDoesNotExist()
+        compose.onNodeWithText("Edit video").assertDoesNotExist()
+        compose.runOnIdle { media = photo.copy(type = MediaType.Video, mimeType = "video/mp4", isTrashed = true) }
+        compose.onNodeWithText("Edit video").assertDoesNotExist()
     }
 }

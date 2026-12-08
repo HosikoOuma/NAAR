@@ -6,7 +6,6 @@ import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -16,7 +15,7 @@ import cum.nkds.naar.ui.editor.PhotoEditorScreen
 import cum.nkds.naar.ui.editor.PhotoEditorViewModel
 import cum.nkds.naar.ui.theme.NaarTheme
 
-class PhotoEditorActivity : AppCompatActivity() {
+class PhotoEditorActivity : NaarActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if (intent.getStringExtra(PhotoEditorViewModel.SOURCE_URI) == null) {

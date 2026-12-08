@@ -48,6 +48,10 @@
                 android:resource="@xml/update_file_paths" />
         </provider>
         <activity
+            android:name=".VideoEditorActivity"
+            android:exported="false"
+            android:theme="@style/Theme.NAAR" />
+        <activity
             android:name=".PhotoEditorActivity"
             android:exported="false"
             android:theme="@style/Theme.NAAR" />

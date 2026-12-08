@@ -202,6 +202,8 @@
     <string name="history_load_error">Could not load viewing history. Try reopening the app.</string>
     <string name="history_save_error">Could not save the latest view. Check free space and try again.</string>
     <string name="history_clear_error">Could not clear viewing history. Please try again.</string>
+    <string name="hide_content_in_recents">Hide app content in Recents</string>
+    <string name="hide_content_in_recents_description">Hide the app preview in Recents. On Android 12 and 12L, this also blocks screenshots and screen recording while enabled.</string>
     <string name="blur_media_previews">Blur media previews</string>
     <string name="blur_media_previews_description">Blur thumbnails in the gallery, search, viewing history and folder contents.</string>
     <string name="blur_folder_covers">Blur folder covers</string>
