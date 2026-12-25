@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Скриншоты — NAAR</title>
+  <meta name="description" content="Экраны приложения NAAR: галерея, альбомы, просмотр, редактор фото, поиск и настройки.">
+  <meta name="theme-color" content="#0b0c0f">
+  <link rel="icon" href="assets/favicon.png" type="image/png">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+<header class="site-header">
+  <div class="container header-bar glass">
+    <a class="brand" href="index.html" aria-label="NAAR — на главную">
+      <img src="assets/icon.png" alt="" width="38" height="38">
+      <span>NAAR</span>
+    </a>
+
+    <button class="menu-btn" type="button" aria-label="Открыть меню" aria-expanded="false" aria-controls="site-nav">
+      <span></span><span></span><span></span>
+    </button>
+
+    <nav class="nav" id="site-nav" aria-label="Разделы сайта">
+      <a href="index.html">Главная</a>
+      <a class="active" href="gallery.html" aria-current="page">Галерея</a>
+      <a href="about.html">Разработчик</a>
+      <a class="nav-github" href="https://github.com/HosikoOuma" target="_blank" rel="noopener" data-link="github">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main>
+  <div class="container">
+
+    <section class="page-head">
+      <h1>Скриншоты</h1>
+      <p>Шесть основных экранов NAAR в тёмной теме. Нажмите на любой, чтобы открыть его крупнее.</p>
+    </section>
+
+    <section class="gallery-grid" aria-label="Скриншоты приложения">
+
+      <figure class="shot-card glass">
+        <button class="shot-open" type="button"
+          data-full="assets/screenshots/01-gallery.png"
+          data-alt="Экран галереи NAAR: мозаичная сетка фото и стеклянная нижняя панель"
+          data-caption="Галерея — мозаичная сетка, теги и стеклянная навигация">
+          <img src="assets/screenshots/01-gallery.png" alt="Экран галереи NAAR" width="540" height="1170" loading="lazy">
+        </button>
+        <figcaption>Галерея</figcaption>
+      </figure>
+
+      <figure class="shot-card glass">
+        <button class="shot-open" type="button"
+          data-full="assets/screenshots/02-albums.png"
+          data-alt="Экран альбомов NAAR: плитки папок с обложками"
+          data-caption="Альбомы — папки с обложками и количеством файлов">
+          <img src="assets/screenshots/02-albums.png" alt="Экран альбомов NAAR" width="540" height="1170" loading="lazy">
+        </button>
+        <figcaption>Альбомы</figcaption>
+      </figure>
+
+      <figure class="shot-card glass">
+        <button class="shot-open" type="button"
+          data-full="assets/screenshots/03-viewer.png"
+          data-alt="Экран просмотра фото в NAAR: снимок на весь экран и стеклянные кнопки"
+          data-caption="Просмотр — фото на весь экран, действия и информация">
+          <img src="assets/screenshots/03-viewer.png" alt="Экран просмотра фото в NAAR" width="540" height="1170" loading="lazy">
+        </button>
+        <figcaption>Просмотр</figcaption>
+      </figure>
+
+      <figure class="shot-card glass">
+        <button class="shot-open" type="button"
+          data-full="assets/screenshots/04-editor.png"
+          data-alt="Экран редактора фото NAAR: кадрирование снимка и панель инструментов"
+          data-caption="Редактор фото — кадрирование, коррекция, фильтры и кисть">
+          <img src="assets/screenshots/04-editor.png" alt="Экран редактора фото NAAR" width="540" height="1170" loading="lazy">
+        </button>
+        <figcaption>Редактор фото</figcaption>
+      </figure>
+
+      <figure class="shot-card glass">
+        <button class="shot-open" type="button"
+          data-full="assets/screenshots/05-search.png"
+          data-alt="Экран поиска NAAR: строка поиска, теги и результаты"
+          data-caption="Поиск — по имени файла, тегам и дате">
+          <img src="assets/screenshots/05-search.png" alt="Экран поиска в NAAR" width="540" height="1170" loading="lazy">
+        </button>
+        <figcaption>Поиск</figcaption>
+      </figure>
+
+      <figure class="shot-card glass">
+        <button class="shot-open" type="button"
+          data-full="assets/screenshots/06-settings.png"
+          data-alt="Экран настроек NAAR: язык, скрытые папки, теги, приватность"
+          data-caption="Настройки — язык, скрытые папки, теги и приватность">
+          <img src="assets/screenshots/06-settings.png" alt="Экран настроек NAAR" width="540" height="1170" loading="lazy">
+        </button>
+        <figcaption>Настройки</figcaption>
+      </figure>
+
+    </section>
+
+    <p class="note">На изображениях — демонстрационные данные. Скачать приложение можно на <a href="index.html#download">главной странице</a>.</p>
+
+  </div>
+</main>
+
+<dialog class="lightbox" id="lightbox" aria-label="Просмотр скриншота">
+  <figure class="lightbox-card">
+    <button class="lightbox-close" type="button" aria-label="Закрыть">×</button>
+    <img id="lightboxImage" src="" alt="">
+    <figcaption id="lightboxCaption"></figcaption>
+  </figure>
+</dialog>
+
+<footer class="site-footer">
+  <div class="container">
+    <div class="footer-inner">
+      <div class="footer-brand">
+        <img src="assets/icon.png" alt="" width="34" height="34">
+        <div>
+          <b>NAAR</b>
+        </div>
+      </div>
+
+      <nav class="footer-links" aria-label="Ссылки в подвале">
+        <a class="footer-download" href="https://github.com/HosikoOuma/NAAR/releases/latest" target="_blank" rel="noopener" data-link="download">Скачать APK с GitHub</a>
+        <a href="https://github.com/HosikoOuma" target="_blank" rel="noopener" data-link="github">Исходный код</a>
+        <a href="about.html">Разработчик</a>
+      </nav>
+    </div>
+
+    <div class="footer-bottom">
+      <span>© <span data-year>2026</span> NAAR</span>
+      <span>Оставь надежду всяк сюда входящий</span>
+    </div>
+  </div>
+</footer>
+
+<script src="js/config.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>
